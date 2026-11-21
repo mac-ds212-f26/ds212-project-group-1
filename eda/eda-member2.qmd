@@ -1,5 +1,7 @@
 ---
 title: "Feride K"
+execute:
+  eval: false
 ---
 
 ## When are goalies pulled?
@@ -12,6 +14,7 @@ pwhl has golie change but not golie pull so NHL is easier to navigate.
 Future work: 0641 power play
 
 ```{r}
+
 
 # Load libraries
 library(tidyr)
