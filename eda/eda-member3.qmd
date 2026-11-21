@@ -7,13 +7,20 @@ Your exploratory data analysis of the team datasets go here.
 
 
 ```{r}
-library(tidyverse)
+library(tidyr)
+library(ggplot2)
+library(dplyr)
 library(knitr)
 library(rmarkdown)
-nhl_games<-read_csv("../data/raw/nhl_games_2024_2026.csv")
-pwl_games<-read.csv("../data/raw/pwhl_games_2024_2026.csv")
-
+library(readr)
+library(forcats)
 ```
+
+```{r}
+nhl_games<-read_csv("../data/raw/nhl_games_2024_2026.csv")
+pwl_games<-read_csv("../data/raw/pwhl_games_2024_2026.csv")
+```
+
 
 
 ```{r}
@@ -45,19 +52,9 @@ pwl_games |>
     panel.grid.major.y = element_blank(),
     plot.title.position = "plot"
   )
-
-
-
-
-
 ```
 
-
-
-
 ```{r}
-#| eval: false
-
 #renamed the goal to be numeric instead of logical
 pwl_games<-pwl_games|>
   mutate(goal=as.numeric(goal))
@@ -70,10 +67,9 @@ count(goal,shot_quality)|>
   geom_point(size = 5)+
   coord_flip()
 ```
+
+
 ```{r}
-
-library(tidyverse)
-
 pwl_games |>
   filter(!is.na(goal)) |>
   group_by(player_name_first, player_name_last) |>
@@ -98,7 +94,6 @@ pwl_games |>
     panel.grid.major.y = element_blank(),
     panel.grid.minor = element_blank()
   )
-
 ```
 
 

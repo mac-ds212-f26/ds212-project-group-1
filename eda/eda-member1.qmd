@@ -1,7 +1,5 @@
 ---
 title: "Tanisha D."
-execute:
-  eval: false
 ---
 
 I am looking at the NHL data. This data is slightly more complicated than the pwhl data, because there is no empty_net column or a goalie_change event. Instead, there is a 4-digit Situation Code, structured like this: [Away Goalie][Away skaters][Home skaters][Home Goalie]. If either the first or the last characters are 0, then there is an empty net (the code may look like 1560, 0651, 0440, 0551, 1550, etc.). We also have to make sure the goalie pull is in the last 5 minutes of the period, just to make sure we are not accidentially counting a goalie change. For all of these instances where there is an empty net, we can record the score, and then map whether the team that pulled their goalie (the team that is losing) ended up tying or winning the game. 
@@ -20,8 +18,9 @@ library(scales)
 
 ```{r}
 #Read in the NHL data
-nhl = read_csv("../data/raw/hockey_data/nhl_games_2024_2026.csv")
+nhl = read_csv('../data/raw/nhl_games_2024_2026.csv')
 ```
+
 ### Cleaning and Wrangling the data
 
 ```{r}

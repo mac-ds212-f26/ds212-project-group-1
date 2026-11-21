@@ -1,7 +1,5 @@
 ---
 title: "Feride K"
-execute:
-  eval: false
 ---
 
 ## When are goalies pulled?
@@ -14,8 +12,6 @@ pwhl has golie change but not golie pull so NHL is easier to navigate.
 Future work: 0641 power play
 
 ```{r}
-
-
 # Load libraries
 library(tidyr)
 library(dplyr)
@@ -28,7 +24,7 @@ library(lubridate)
 library(scales)
 
 # Set data directory
-data_dir <- "../data/processed/BarDown_cleaned_project"
+data_dir <- "../data/processed_old/BarDown_cleaned_project"
 
 # Read cleaned datasets
 nhl <- read_csv(file.path(data_dir, "nhl_events_clean.csv"))
