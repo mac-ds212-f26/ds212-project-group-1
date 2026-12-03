@@ -70,3 +70,85 @@ ggplot(pull_timing, aes(x = minutes_remaining)) +
   theme_minimal()
 
 ```
+```{r}
+clean_pulls <- pulls %>%
+  left_join(games %>% select(game_id, home_team, away_team, home_goals, away_goals), by = "game_id") %>%
+  mutate(
+    pulling_is_home = pulling_team == home_team,
+    pulling_skaters = if_else(pulling_is_home, skaters_home, skaters_away),
+    pull_final = if_else(pulling_is_home, home_goals, away_goals),
+    opp_final  = if_else(pulling_is_home, away_goals, home_goals),
+    outcome = case_when(pull_final > opp_final ~ "Win",
+                         pull_final == opp_final ~ "Tie",
+                         TRUE ~ "Loss")
+  ) %>%
+  filter(pulling_skaters == 6, period == 3,
+         trailing_before_pull == TRUE, pull_time_remaining_sec <= 300)
+
+clean_pulls %>%
+  mutate(bucket = cut(pull_time_remaining_sec/60, breaks = 0:5)) %>%
+  group_by(bucket) %>%
+  summarise(success_rate = mean(outcome %in% c("Win","Tie")) * 100, n = n()) %>%
+  ggplot(aes(x = bucket, y = success_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = paste0(round(success_rate,1), "% (n=", n, ")")), vjust = -0.5) +
+  labs(title = "PWHL: Success Rate by Pull Timing", x = "Minutes remaining at pull", y = "Tie-or-win %")
+```
+
+```{r}
+# ---------------------------------------------------------------
+# Chart 2 (revised): does pulling early help, excluding shootout decisions becuase a shootout is not considered a "real" goal in this case
+# ---------------------------------------------------------------
+
+clean_pulls_no_so <- clean_pulls %>%
+  filter(outcome != "Tie")   # drops games decided by shootout (goals tied at final)
+
+bucket_summary_no_so <- clean_pulls_no_so %>%
+  mutate(bucket = cut(pull_time_remaining_sec / 60, breaks = 0:5,
+                       labels = c("0-1", "1-2", "2-3", "3-4", "4-5"))) %>%
+  group_by(bucket, .drop = FALSE) %>%
+  summarise(
+    n = n(),
+    success_rate = mean(outcome == "Win") * 100,
+    .groups = "drop"
+  ) %>%
+  mutate(highlight = bucket == "1-2")
+
+chart2 <- ggplot(bucket_summary_no_so, aes(x = bucket, y = success_rate, fill = highlight)) +
+  geom_col(width = 0.6, color = "white") +
+  geom_text(
+    aes(label = paste0(round(success_rate, 1), "% (n=", n, ")")),
+    vjust = -0.5, size = 3.3, color = "grey30"
+  ) +
+  scale_fill_manual(values = c(`TRUE` = highlight_color, `FALSE` = base_color),
+                     guide = "none") +
+  scale_y_continuous(limits = c(0, 20), expand = expansion(mult = c(0, 0.1))) +
+  labs(
+    title = "Does pulling early actually help?",
+    subtitle = paste0("Win rate among high-confidence pulls decided in regulation or OT, by time remaining (n = ",
+                       sum(bucket_summary_no_so$n), ")"),
+    x = "Minutes remaining at pull",
+    y = "Win rate (%)",
+    caption = paste0(
+      "Source: PWHL candidate goalie-pull events + game summaries, 2024-2026 seasons.\n",
+      "Restricted to high-confidence pulls -- team trailing, pulled with 5 minutes or less left, full 6-skater attack.\n",
+      "Games decided by shootout (goal columns tied at final) are excluded, since PWHL goal totals don't register\n",
+      "the shootout-winning goal; only pulls whose games resolved on real goals (regulation or OT) are counted."
+    )
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    plot.subtitle = element_text(color = "grey40", size = 10),
+    plot.caption = element_text(hjust = 0, color = "grey50", size = 8),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank()
+  )
+
+stacked <- chart1 / chart2
+print(stacked)
+
+ggsave("pull_timing_and_success_stacked_no_so.png", stacked,
+       width = 7.5, height = 9, dpi = 300)
+```
+
