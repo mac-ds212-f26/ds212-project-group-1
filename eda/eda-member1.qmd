@@ -35,6 +35,13 @@ events <- nhl %>%
   ) %>%
   ungroup()
 
+events <- events %>%
+  mutate(
+    t = as.numeric(timeInPeriod),
+    # hours field = real minutes, minutes field = real seconds
+    elapsed_sec = (t %/% 3600) * 60 + (t %% 3600) %/% 60
+  )
+
 #Find all goalie pulls 
 events <- events %>%
   mutate(
@@ -56,7 +63,7 @@ away_pulls <- events %>%
     prev_away_goalie == "1",
     away_goalie == "0",
     periodDescriptor.number == 3,
-    timeInPeriod >= hms::as_hms("00:15:00")
+    elapsed_sec >= 900
   ) %>%
   transmute(
     game_id,
@@ -65,7 +72,7 @@ away_pulls <- events %>%
     score_at_pull = details.awayScore,
     opponent_score_at_pull = details.homeScore,
     periodDescriptor.number,
-    timeInPeriod,
+    elapsed_sec,
     sortOrder
   )
 
@@ -75,7 +82,7 @@ home_pulls <- events %>%
     prev_home_goalie == "1",
     home_goalie == "0",
     periodDescriptor.number == 3,
-    timeInPeriod >= hms::as_hms("00:15:00")
+    elapsed_sec >= 900
   ) %>%
   transmute(
     game_id,
@@ -84,7 +91,7 @@ home_pulls <- events %>%
     score_at_pull = details.homeScore,
     opponent_score_at_pull = details.awayScore,
     periodDescriptor.number,
-    timeInPeriod,
+    elapsed_sec,
     sortOrder
   )
 ```
@@ -100,6 +107,36 @@ pulls_5min <- bind_rows(away_pulls, home_pulls) %>%
 ```
 
 ```{r}
+team_side <- events %>%
+  filter(typeDescKey == "goal",
+         periodDescriptor.periodType != "SO") %>%
+  arrange(game_id, sortOrder) %>%
+  group_by(game_id) %>%
+  mutate(
+    home_scored = details.homeScore > lag(details.homeScore, default = 0)
+  ) %>%
+  ungroup() %>%
+  mutate(side = if_else(home_scored, "Home", "Away")) %>%
+  distinct(game_id, details.eventOwnerTeamId, side)
+
+# 2. Shootout goals per team
+so_goals <- events %>%
+  filter(periodDescriptor.periodType == "SO",
+         typeDescKey == "goal") %>%
+  count(game_id, details.eventOwnerTeamId, name = "so_goals")
+
+# 3. Shootout winner per game
+so_winners <- so_goals %>%
+  left_join(team_side, by = c("game_id", "details.eventOwnerTeamId")) %>%
+  filter(!is.na(side)) %>%
+  group_by(game_id) %>%
+  slice_max(so_goals, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  select(game_id, so_winner = side)
+```
+
+
+```{r}
 #Find the final score for all the games in the last three years
 final_scores <- events %>%
   group_by(game_id) %>%
@@ -109,6 +146,16 @@ final_scores <- events %>%
     .groups = "drop"
   )
 ```
+
+```{r}
+final_scores <- final_scores %>%
+  left_join(so_winners, by = "game_id") %>%
+  mutate(
+    away_final = away_final + (!is.na(so_winner) & so_winner == "Away"),
+    home_final = home_final + (!is.na(so_winner) & so_winner == "Home")
+  )
+```
+
 
 ```{r}
 #Merge the results back onto the pulls 
@@ -128,7 +175,7 @@ results_5min <- pulls_5min %>%
       team == "Away", home_final, away_final
     ),
 
-    seconds_remaining = 1200 - as.numeric(timeInPeriod),
+    seconds_remaining = 1200 - elapsed_sec,
     minutes_remaining = seconds_remaining / 60,
 
     outcome = case_when(
@@ -139,6 +186,23 @@ results_5min <- pulls_5min %>%
     )
   )
 ```
+
+```{r}
+#Check that I have no ties 
+tie_check <- results_5min %>%
+  filter(outcome == "Tie") %>%
+  left_join(
+    events %>%
+      group_by(game_id) %>%
+      summarise(max_period = max(periodDescriptor.number, na.rm = TRUE),
+                has_so = any(periodDescriptor.periodType == "SO", na.rm = TRUE),
+                .groups = "drop"),
+    by = "game_id"
+  )
+
+tie_check %>% count(max_period, has_so)
+```
+
 
 ### Exploratory Data Analysis and Visualization
 
@@ -199,7 +263,7 @@ deficit_results <- results_5min %>%
 deficit_results
 ```
 
-```{r}
+```{r, height=10}
 ggplot(deficit_results,
        aes(x = factor(score_deficit), y = success_rate)) +
   geom_col(fill = "steelblue", width = 0.65) +
@@ -207,10 +271,11 @@ ggplot(deficit_results,
     aes(label = paste0(round(success_rate, 1), "%")),
     vjust = -0.5
   ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
   labs(
     title = "Comeback Success by Goal Deficit",
     x = "Goals behind when goalie was pulled",
-    y = "Tie or win (%)"
+    y = "Win (%)"
   ) +
   theme_minimal()
 ```
@@ -246,15 +311,58 @@ ggplot(results_5min,
   theme_minimal()
 ```
 
+```{r}
+pull_timing <- results_5min %>%
+  filter(!is.na(outcome), !is.na(minutes_remaining), minutes_remaining > 0) %>%
+  mutate(
+    minute_label = cut(
+      minutes_remaining,
+      breaks = c(0, 1, 2, 3, 4, 5),
+      labels = c("0-1", "1-2", "2-3", "3-4", "4-5"),
+      right = TRUE
+    ),
+    minute_label = factor(minute_label, levels = c("0-1", "1-2", "2-3", "3-4", "4-5")),
+    success = if_else(outcome %in% c("Win", "Tie"), "Success (Win)", "No success (Loss)")
+  ) %>%
+  filter(!is.na(minute_label))
+
+pull_summary <- pull_timing %>%
+  group_by(minute_label) %>%
+  summarise(
+    pulls = n(),
+    successes = sum(success == "Success (Win)"),
+    success_pct = successes / pulls * 100,
+    .groups = "drop"
+  )
+
+pull_summary
+
+ggplot(pull_timing, aes(x = minute_label, fill = success)) +
+  geom_bar(color = "white") +
+  scale_fill_manual(values = c("Success (Win)" = "#2a9d8f",
+                               "No success (Loss)" = "#c0c0c0")) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
+  labs(
+    title = "Goalie pulls by time remaining in the 3rd period",
+    x = "Minutes remaining when goalie was pulled",
+    y = "Number of pulls",
+    fill = NULL
+  ) +
+  theme_minimal()
+```
 
 
+```{r}
+#Read in the NHL data
+pwhl = read_csv('../data/raw/pwhl_games_2024_2026.csv')
+```
 
 
-
-
-
-
-
+```{r}
+pwhl %>%
+  group_by(period_of_game) %>%
+  summarize(count = n())
+```
 
 
 
