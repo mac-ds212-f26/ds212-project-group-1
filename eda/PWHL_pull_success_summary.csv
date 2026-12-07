@@ -1,0 +1,6 @@
+time_bucket,n,wins,losses,win_rate,label,label_position,highlight
+0-1,0,0,0,NA,No data,3,FALSE
+1-2,0,0,0,NA,No data,3,TRUE
+2-3,0,0,0,NA,No data,3,FALSE
+3-4,0,0,0,NA,No data,3,FALSE
+4-5,0,0,0,NA,No data,3,FALSE
