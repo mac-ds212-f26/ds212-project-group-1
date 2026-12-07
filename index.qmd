@@ -11,3 +11,5 @@ We use data from the National Hockey League (NHL) and the Professional Women's H
 A hockey game is split into three periods, each 20 minutes long. Each team is allowed to have at most six players on the ice at any time: 1 goaltender and 5 skaters. Skaters can be forwards (F) or defenders (D); each team has two defenders and three forwards (two wingers and one center). Towards the end of the third period, the losing team can pull their goaltender to have an extra skater on the ice. This is high-risk, high-reward, because if the team that is winning gains the puck, there is no one to block a potential shot on goal (which could increase the goal differential between the two teams), but it could also give the losing team more power to attack and potentially even out the score to force an overtime. A goal scored when the net is empty is called an empty-net goal. 
 
 In our data, we let the net be empty is there if a goalie change event in the last 5 minutes of the game and the goalie change event is for the losing team (a winning team would never pull their goalie because of the potential risk). Then, we classify if the team that pulled their goalie won or lost. 
+
+
