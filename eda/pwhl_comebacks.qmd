@@ -11,7 +11,7 @@ pwl_games<-read_csv("../data/raw/pwhl_games_2024_2026.csv")
 ```{r}
 library(dplyr)
 
-# Add a starting score of 0-0 for every game
+# Adding a starting score when both teams are at zero
 starting_scores <- pwl_games |>
   distinct(game_id, home_team_id, away_team_id) |>
   mutate(
@@ -34,7 +34,7 @@ score_history <- bind_rows(
     )
 )
 
-# Match each possible pull to the latest score before it
+# Matching  each possible pull to the latest score before it
 pull_scores <- possible_pulls |>
   left_join(
     score_history,
@@ -59,7 +59,7 @@ pull_scores <- possible_pulls |>
     goal_deficit = opponent_score - pulling_team_score
   )
 
-# View the results
+
 pull_scores |>
   select(
     game_id,
