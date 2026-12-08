@@ -1,0 +1,146 @@
+---
+title: "pwhl_comebacks"
+format: html
+---
+
+```{r}
+nhl_games<-read_csv("../data/raw/nhl_games_2024_2026.csv")
+pwl_games<-read_csv("../data/raw/pwhl_games_2024_2026.csv")
+
+```
+```{r}
+library(dplyr)
+
+# Add a starting score of 0-0 for every game
+starting_scores <- pwl_games |>
+  distinct(game_id, home_team_id, away_team_id) |>
+  mutate(
+    sec_from_start = -1,
+    home_score = 0L,
+    away_score = 0L
+  )
+
+# Combine starting scores with the running scores
+score_history <- bind_rows(
+  starting_scores,
+  pwhl_scores |>
+    select(
+      game_id,
+      home_team_id,
+      away_team_id,
+      sec_from_start,
+      home_score,
+      away_score
+    )
+)
+
+# Match each possible pull to the latest score before it
+pull_scores <- possible_pulls |>
+  left_join(
+    score_history,
+    by = c("game_id", "home_team_id", "away_team_id"),
+    relationship = "many-to-many"
+  ) |>
+  filter(sec_from_start.y <= sec_from_start.x) |>
+  group_by(game_id, sec_from_start.x, team_id) |>
+  slice_max(sec_from_start.y, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  mutate(
+    pulling_team_score = if_else(
+      team_id == home_team_id,
+      home_score,
+      away_score
+    ),
+    opponent_score = if_else(
+      team_id == home_team_id,
+      away_score,
+      home_score
+    ),
+    goal_deficit = opponent_score - pulling_team_score
+  )
+
+# View the results
+pull_scores |>
+  select(
+    game_id,
+    period_of_game,
+    clock,
+    team_id,
+    pulling_team_score,
+    opponent_score,
+    goal_deficit
+  )
+```
+```{r}
+final_scores <- pwhl_scores |>
+  group_by(game_id) |>
+  slice_max(sec_from_start, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  mutate(
+    winning_team_id = case_when(
+      home_score > away_score ~ home_team_id,
+      away_score > home_score ~ away_team_id,
+      TRUE ~ NA_real_
+    )
+  ) |>
+  select(
+    game_id,
+    home_team_id,
+    away_team_id,
+    home_score,
+    away_score,
+    winning_team_id
+  )
+
+final_scores
+```
+```{r}
+pull_results <- pull_scores |>
+  left_join(
+    final_scores,
+    by = "game_id",
+    suffix = c("", "_final")
+  ) |>
+  mutate(
+    pulling_team_won = team_id == winning_team_id
+  )
+```
+
+
+```{r}
+comeback_rates <- pull_results |>
+  filter(goal_deficit > 0) |>
+  group_by(goal_deficit) |>
+  summarise(
+    total_pulls = n(),
+    successful_comebacks = sum(pulling_team_won, na.rm = TRUE),
+    comeback_rate = successful_comebacks / total_pulls * 100,
+    .groups = "drop"
+  )
+
+comeback_rates
+```
+```{r}
+library(ggplot2)
+
+ggplot(comeback_rates,
+       aes(x = factor(goal_deficit),
+           y = comeback_rate)) +
+  geom_col(fill = "steelblue", width = 0.7) +
+  geom_text(
+    aes(label = paste0(round(comeback_rate, 1), "%")),
+    vjust = -0.5,
+    size = 4
+  ) +
+  labs(
+    title = "PWHL Comeback Success by Goal Deficit",
+    x = "Goal Deficit When Goalie Was Pulled",
+    y = "Comeback Success Rate (%)"
+  ) +
+  scale_y_continuous(
+    limits = c(0, 100),
+    breaks = seq(0, 100, 20)
+  ) +
+  theme_minimal(base_size = 13)
+```
+
