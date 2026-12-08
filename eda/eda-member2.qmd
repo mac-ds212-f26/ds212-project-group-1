@@ -1,154 +1,557 @@
 ---
-title: "Feride K"
+title: "PWHL Goalie Pull Analysis"
+author: "Feride K"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    theme: cosmo
+execute:
+  warning: false
+  message: false
 ---
 
-## When are goalies pulled?
+## Research question
 
-### Notes before we start:
+When do PWHL teams pull their goalies, and how often do those pulls result in a win?
 
-Important: make conditionings/ definitions on what a golie change is (0651 or 1560 depending on whether its home or not).
-pwhl has golie change but not golie pull so NHL is easier to navigate.
+This analysis uses the candidate goalie-pull dataset and game summaries. It also uses the raw event dataset to identify the winning team in shootout-decided games.
 
-Future work: 0641 power play
+## Notes and definitions
+
+- **Candidate goalie pull:** An event identified in `pwhl_candidate_goalie_pulls.csv`. These are candidate events, not necessarily confirmed goalie pulls.
+- **High-confidence timed pull:** A candidate event where the pulling team was trailing and had six skaters on the ice. This definition is used for the timing and win-rate analyses in regulation and overtime.
+- **Success:** The pulling team ultimately won the game.
+- **No success:** The pulling team ultimately lost the game.
+- **Shootout:** Period values 5, 6, and 7 are retained in the all-period comparison. They are not assigned a minutes-remaining bucket because they do not represent a conventional period clock.
+
+The period comparison uses **all candidate events** so that shootout-period records are not removed by the high-confidence six-skater filter. The timing analyses use only periods 1–4 and the final five minutes when a clock value is available.
+
+## 1. Load packages and data
 
 ```{r}
-# Load libraries
-library(tidyr)
-library(dplyr)
-library(ggplot2)
-library(readr)
-library(hms)
-library(stringr)
-library(scales)
-library(lubridate)
+library(tidyverse)
+library(patchwork)
 library(scales)
 
-# Set data directory
-data_dir <- "../data/processed_old/BarDown_cleaned_project"
+# Data directories
+processed_dir <- "../data/processed_old/BarDown_cleaned_project"
+raw_dir <- "../data/raw/hockey_data"
 
-# Read cleaned datasets
-nhl <- read_csv(file.path(data_dir, "nhl_events_clean.csv"))
-pwhl <- read_csv(file.path(data_dir, "pwhl_events_clean.csv"))
-pulls <- read_csv(file.path(data_dir, "pwhl_candidate_goalie_pulls.csv"))
-games <- read_csv(file.path(data_dir, "pwhl_game_summary.csv"))
+# Read processed data
+pulls <- read_csv(
+  file.path(processed_dir, "pwhl_candidate_goalie_pulls.csv"),
+  show_col_types = FALSE
+)
 
-# Inspect datasets
-glimpse(pwhl)
+games <- read_csv(
+  file.path(processed_dir, "pwhl_game_summary.csv"),
+  show_col_types = FALSE
+)
+
+# Read raw event data to identify shootout winners
+raw_events <- read_csv(
+  file.path(raw_dir, "pwhl_games_2024_2026.csv"),
+  show_col_types = FALSE
+)
+
+# Inspect the datasets
 glimpse(pulls)
 glimpse(games)
-
+glimpse(raw_events)
 ```
 
-## Visualization 1: When are goalies pulled?
+## 2. Identify shootout winners
 
-> This visualization shows how many candidate goalie pulls happen at different times in the third period.
+The processed game summary records tied final goal totals for games decided by a shootout. The raw event file identifies the shootout-winning team through the row marked `game_winner == TRUE` in shootout periods 5–7.
 
 ```{r}
-
-# Filter third-period goalie pulls
-pull_timing <- pulls %>%
+shootout_winners <- raw_events %>%
   filter(
-    period == 3,
-    !is.na(pull_time_remaining_sec),
-    between(pull_time_remaining_sec, 0, 600)
+    period_of_game %in% c(5, 6, 7),
+    event == "goal",
+    game_winner == TRUE
   ) %>%
-  mutate(minutes_remaining = pull_time_remaining_sec / 60)
+  group_by(game_id) %>%
+  summarise(
+    shootout_winner_team_id = first(team_id),
+    .groups = "drop"
+  )
 
-ggplot(pull_timing, aes(x = minutes_remaining)) +
-  geom_histogram(
-    binwidth = 1,
-    fill = "steelblue",
-    color = "white"
-  ) +
-  scale_x_continuous(breaks = 0:10) +
-  labs(
-    title = "When Do Teams Pull Their Goalies?",
-    subtitle = "PWHL candidate goalie pulls in the final 10 minutes",
-    x = "Minutes remaining in the third period",
-    y = "Number of goalie pulls"
-  ) +
-  theme_minimal()
-
+# Check how many shootout winners were identified
+shootout_winners %>%
+  summarise(
+    shootout_games_with_winner = n(),
+    distinct_winning_teams = n_distinct(shootout_winner_team_id)
+  )
 ```
+
+## 3. Prepare the candidate-pull dataset
+
+Join each candidate pull to the game result and, when relevant, the shootout winner. Keep all candidate events here. Filtering to high-confidence timed pulls happens separately below.
+
 ```{r}
-clean_pulls <- pulls %>%
-  left_join(games %>% select(game_id, home_team, away_team, home_goals, away_goals), by = "game_id") %>%
+all_pulls <- pulls %>%
+  filter(period %in% 1:7) %>%
+  left_join(
+    games %>%
+      select(
+        game_id,
+        home_team,
+        away_team,
+        home_team_id,
+        away_team_id,
+        home_goals,
+        away_goals,
+        final_tied_score
+      ),
+    by = "game_id"
+  ) %>%
+  left_join(
+    shootout_winners,
+    by = "game_id"
+  ) %>%
   mutate(
     pulling_is_home = pulling_team == home_team,
-    pulling_skaters = if_else(pulling_is_home, skaters_home, skaters_away),
-    pull_final = if_else(pulling_is_home, home_goals, away_goals),
-    opp_final  = if_else(pulling_is_home, away_goals, home_goals),
-    outcome = case_when(pull_final > opp_final ~ "Win",
-                         pull_final == opp_final ~ "Tie",
-                         TRUE ~ "Loss")
-  ) %>%
-  filter(pulling_skaters == 6, period == 3,
-         trailing_before_pull == TRUE, pull_time_remaining_sec <= 300)
 
-clean_pulls %>%
-  mutate(bucket = cut(pull_time_remaining_sec/60, breaks = 0:5)) %>%
-  group_by(bucket) %>%
-  summarise(success_rate = mean(outcome %in% c("Win","Tie")) * 100, n = n()) %>%
-  ggplot(aes(x = bucket, y = success_rate)) +
-  geom_col(fill = "steelblue") +
-  geom_text(aes(label = paste0(round(success_rate,1), "% (n=", n, ")")), vjust = -0.5) +
-  labs(title = "PWHL: Success Rate by Pull Timing", x = "Minutes remaining at pull", y = "Tie-or-win %")
+    pulling_skaters = case_when(
+      pulling_is_home ~ skaters_home,
+      !pulling_is_home ~ skaters_away,
+      TRUE ~ NA_real_
+    ),
+
+    pulling_team_id = if_else(
+      pulling_is_home,
+      home_team_id,
+      away_team_id
+    ),
+
+    pull_final = if_else(
+      pulling_is_home,
+      home_goals,
+      away_goals
+    ),
+
+    opponent_final = if_else(
+      pulling_is_home,
+      away_goals,
+      home_goals
+    ),
+
+    goals_behind = opponent_score_before_pull -
+      pulling_team_score_before_pull,
+
+    shootout_decided = coalesce(final_tied_score, FALSE) |
+      !is.na(shootout_winner_team_id),
+
+    outcome = case_when(
+      shootout_decided &
+        !is.na(shootout_winner_team_id) &
+        pulling_team_id == shootout_winner_team_id ~ "Success (Win)",
+
+      shootout_decided &
+        !is.na(shootout_winner_team_id) &
+        pulling_team_id != shootout_winner_team_id ~ "No success (Loss)",
+
+      shootout_decided ~ "Shootout winner unknown",
+
+      pull_final > opponent_final ~ "Success (Win)",
+      pull_final < opponent_final ~ "No success (Loss)",
+      TRUE ~ "Tie / Unknown"
+    ),
+
+    period_label = case_when(
+      period == 1 ~ "1st Period",
+      period == 2 ~ "2nd Period",
+      period == 3 ~ "3rd Period",
+      period == 4 ~ "Overtime",
+      period == 5 ~ "Shootout 1",
+      period == 6 ~ "Shootout 2",
+      period == 7 ~ "Shootout 3",
+      TRUE ~ "Other / Unknown"
+    ),
+
+    period_label = factor(
+      period_label,
+      levels = c(
+        "1st Period",
+        "2nd Period",
+        "3rd Period",
+        "Overtime",
+        "Shootout 1",
+        "Shootout 2",
+        "Shootout 3"
+      )
+    )
+  )
+
+# Review outcome assignments and missing shootout winners
+all_pulls %>%
+  count(period_label, outcome, .drop = FALSE)
 ```
 
+## 4. Define high-confidence timed pulls
+
+For the timing analyses, retain candidate pulls where the pulling team was trailing, had six skaters, and pulled within the final five minutes of a clocked period. Shootout records remain in `all_pulls` for the period comparison, but are not included in the time-bucket analyses.
+
 ```{r}
-# ---------------------------------------------------------------
-# Chart 2 (revised): does pulling early help, excluding shootout decisions becuase a shootout is not considered a "real" goal in this case
-# ---------------------------------------------------------------
+timed_pulls <- all_pulls %>%
+  filter(
+    period %in% 1:4,
+    trailing_before_pull == TRUE,
+    pulling_skaters == 6,
+    !is.na(pull_time_remaining_sec),
+    between(pull_time_remaining_sec, 0, 300)
+  ) %>%
+  mutate(
+    minutes_remaining = pull_time_remaining_sec / 60,
 
-clean_pulls_no_so <- clean_pulls %>%
-  filter(outcome != "Tie")   # drops games decided by shootout (goals tied at final)
+    bucket = cut(
+      minutes_remaining,
+      breaks = c(0, 1, 2, 3, 4, 5),
+      labels = c("0–1", "1–2", "2–3", "3–4", "4–5"),
+      include.lowest = TRUE,
+      right = TRUE
+    ),
 
-bucket_summary_no_so <- clean_pulls_no_so %>%
-  mutate(bucket = cut(pull_time_remaining_sec / 60, breaks = 0:5,
-                       labels = c("0-1", "1-2", "2-3", "3-4", "4-5"))) %>%
+    bucket = factor(
+      bucket,
+      levels = c("0–1", "1–2", "2–3", "3–4", "4–5")
+    )
+  )
+
+# Check sample size
+timed_pulls %>%
+  summarise(
+    n_timed_pulls = n(),
+    wins = sum(outcome == "Success (Win)", na.rm = TRUE),
+    losses = sum(outcome == "No success (Loss)", na.rm = TRUE)
+  )
+```
+
+## 5. Graph 1: Candidate pulls by time remaining
+
+This stacked bar chart compares successful pulls (the pulling team won) with unsuccessful pulls (the pulling team lost). The percentage above each bar is the win rate for that time bucket.
+
+```{r}
+timing_summary <- timed_pulls %>%
+  filter(outcome %in% c("Success (Win)", "No success (Loss)")) %>%
   group_by(bucket, .drop = FALSE) %>%
   summarise(
-    n = n(),
-    success_rate = mean(outcome == "Win") * 100,
+    wins = sum(outcome == "Success (Win)"),
+    losses = sum(outcome == "No success (Loss)"),
+    total = n(),
+    win_rate = if_else(total > 0, wins / total * 100, NA_real_),
     .groups = "drop"
-  ) %>%
-  mutate(highlight = bucket == "1-2")
+  )
 
-chart2 <- ggplot(bucket_summary_no_so, aes(x = bucket, y = success_rate, fill = highlight)) +
-  geom_col(width = 0.6, color = "white") +
-  geom_text(
-    aes(label = paste0(round(success_rate, 1), "% (n=", n, ")")),
-    vjust = -0.5, size = 3.3, color = "grey30"
-  ) +
-  scale_fill_manual(values = c(`TRUE` = highlight_color, `FALSE` = base_color),
-                     guide = "none") +
-  scale_y_continuous(limits = c(0, 20), expand = expansion(mult = c(0, 0.1))) +
-  labs(
-    title = "Does pulling early actually help?",
-    subtitle = paste0("Win rate among high-confidence pulls decided in regulation or OT, by time remaining (n = ",
-                       sum(bucket_summary_no_so$n), ")"),
-    x = "Minutes remaining at pull",
-    y = "Win rate (%)",
-    caption = paste0(
-      "Source: PWHL candidate goalie-pull events + game summaries, 2024-2026 seasons.\n",
-      "Restricted to high-confidence pulls -- team trailing, pulled with 5 minutes or less left, full 6-skater attack.\n",
-      "Games decided by shootout (goal columns tied at final) are excluded, since PWHL goal totals don't register\n",
-      "the shootout-winning goal; only pulls whose games resolved on real goals (regulation or OT) are counted."
+timing_long <- timing_summary %>%
+  select(bucket, wins, losses) %>%
+  pivot_longer(
+    cols = c(wins, losses),
+    names_to = "result",
+    values_to = "count"
+  ) %>%
+  mutate(
+    result = recode(
+      result,
+      wins = "Success (Win)",
+      losses = "No success (Loss)"
+    ),
+    result = factor(
+      result,
+      levels = c("No success (Loss)", "Success (Win)")
     )
+  )
+
+chart1 <- ggplot(
+  timing_long,
+  aes(x = bucket, y = count, fill = result)
+) +
+  geom_col(width = 0.82, color = "white") +
+  geom_text(
+    aes(label = if_else(count > 0, as.character(count), "")),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    size = 3.5
+  ) +
+  geom_text(
+    data = timing_summary,
+    aes(
+      x = bucket,
+      y = total,
+      label = if_else(
+        total > 0,
+        paste0(round(win_rate, 1), "%"),
+        ""
+      )
+    ),
+    inherit.aes = FALSE,
+    vjust = -0.6,
+    size = 3.5
+  ) +
+  scale_fill_manual(
+    values = c(
+      "No success (Loss)" = "#BDBDBD",
+      "Success (Win)" = "#299D91"
+    )
+  ) +
+  scale_y_continuous(
+    breaks = pretty_breaks(),
+    expand = expansion(mult = c(0, 0.18))
+  ) +
+  labs(
+    title = "PWHL Goalie Pulls by Time Remaining",
+    subtitle = paste0(
+      "Successful vs. unsuccessful pulls; n = ",
+      sum(timing_summary$total)
+    ),
+    x = "Minutes remaining when the goalie was pulled",
+    y = "Number of candidate pulls",
+    fill = "Game result"
   ) +
   theme_minimal(base_size = 12) +
   theme(
-    plot.title = element_text(face = "bold", size = 14),
-    plot.subtitle = element_text(color = "grey40", size = 10),
-    plot.caption = element_text(hjust = 0, color = "grey50", size = 8),
+    plot.title = element_text(face = "bold"),
+    plot.subtitle = element_text(color = "grey40"),
     panel.grid.minor = element_blank(),
     panel.grid.major.x = element_blank()
   )
 
-stacked <- chart1 / chart2
-print(stacked)
-
-ggsave("pull_timing_and_success_stacked_no_so.png", stacked,
-       width = 7.5, height = 9, dpi = 300)
+chart1
 ```
 
+## 6. Graph 2: Win rate by pull timing
+
+This graph isolates the percentage of pulls that ended in a win. Shootout-decided games are included only when the raw event data identifies the winning team.
+
+```{r}
+win_rate_summary <- timing_summary %>%
+  mutate(
+    win_rate = if_else(total > 0, wins / total * 100, NA_real_)
+  )
+
+chart2 <- ggplot(
+  win_rate_summary,
+  aes(x = bucket, y = win_rate)
+) +
+  geom_col(fill = "#4786B3", width = 0.7) +
+  geom_text(
+    aes(
+      label = if_else(
+        total > 0,
+        paste0(round(win_rate, 1), "% (n=", total, ")"),
+        "No data"
+      )
+    ),
+    vjust = -0.5,
+    size = 3.4
+  ) +
+  scale_y_continuous(
+    limits = c(0, 100),
+    breaks = seq(0, 100, 20),
+    expand = expansion(mult = c(0, 0.12))
+  ) +
+  labs(
+    title = "Win Rate by Goalie-Pull Timing",
+    subtitle = "Percentage of timed candidate pulls followed by a team win",
+    x = "Minutes remaining when the goalie was pulled",
+    y = "Win rate (%)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    plot.subtitle = element_text(color = "grey40"),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank()
+  )
+
+chart2
+```
+
+## 7. Graph 3: Comeback success by goal deficit
+
+This graph asks whether the pulling team won based on how many goals it was behind when the candidate pull occurred. It uses the same high-confidence timed-pull sample as the timing graphs.
+
+```{r}
+deficit_summary <- timed_pulls %>%
+  filter(
+    outcome %in% c("Success (Win)", "No success (Loss)"),
+    !is.na(goals_behind),
+    goals_behind >= 1,
+    goals_behind <= 5
+  ) %>%
+  group_by(goals_behind) %>%
+  summarise(
+    wins = sum(outcome == "Success (Win)"),
+    losses = sum(outcome == "No success (Loss)"),
+    total = n(),
+    win_rate = wins / total * 100,
+    .groups = "drop"
+  )
+
+# Retain deficit categories 1 through 5, including categories with no observations
+deficit_summary <- tibble(goals_behind = 1:5) %>%
+  left_join(deficit_summary, by = "goals_behind") %>%
+  mutate(
+    across(c(wins, losses, total), ~ replace_na(.x, 0L)),
+    win_rate = if_else(total > 0, wins / total * 100, NA_real_)
+  )
+
+chart3 <- ggplot(
+  deficit_summary,
+  aes(x = factor(goals_behind), y = win_rate)
+) +
+  geom_col(fill = "#4786B3", width = 0.65) +
+  geom_text(
+    aes(
+      label = if_else(
+        total > 0,
+        paste0(round(win_rate, 1), "% (n=", total, ")"),
+        "No data"
+      )
+    ),
+    vjust = -0.5,
+    size = 3.5
+  ) +
+  scale_y_continuous(
+    limits = c(0, 8),
+    breaks = seq(0, 100, 20),
+    expand = expansion(mult = c(0, 0.12))
+  ) +
+  labs(
+    title = "Comeback Success by Goal Deficit",
+    subtitle = "Win rate according to the score deficit at the time of the pull",
+    x = "Goals behind when the goalie was pulled",
+    y = "Win rate (%)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    plot.subtitle = element_text(color = "grey40"),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank()
+  )
+
+chart3
+```
+
+## 8. Graph 4: Candidate pulls across all periods
+
+This graph counts all candidate events by period, including periods 5, 6, and 7. Unlike the timing graphs, it does not apply the six-skater or trailing-team filter, so shootout-period candidate events are retained.
+
+```{r}
+period_summary <- all_pulls %>%
+  count(period_label, name = "total_candidate_events", .drop = FALSE)
+
+chart4 <- ggplot(
+  period_summary,
+  aes(x = period_label, y = total_candidate_events)
+) +
+  geom_col(fill = "#4786B3", width = 0.72) +
+  geom_text(
+    aes(label = total_candidate_events),
+    vjust = -0.5,
+    size = 3.8
+  ) +
+  scale_y_continuous(
+    breaks = pretty_breaks(),
+    expand = expansion(mult = c(0, 0.15))
+  ) +
+  labs(
+    title = "PWHL Candidate Goalie-Pull Events Across All Periods",
+    subtitle = "Includes overtime and shootout-period records (periods 5–7)",
+    x = "Period",
+    y = "Number of candidate events"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    plot.subtitle = element_text(color = "grey40"),
+    axis.text.x = element_text(angle = 25, hjust = 1),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank()
+  )
+
+chart4
+```
+
+## 9. Combine the main graphs
+
+```{r}
+combined_graph <- (chart1 / chart2) / (chart3 / chart4) +
+  plot_layout(heights = c(1, 1))
+
+combined_graph
+
+ggsave(
+  filename = "PWHL_goalie_pull_analysis.png",
+  plot = combined_graph,
+  width = 12,
+  height = 16,
+  dpi = 300
+)
+```
+
+## 10. Export summary tables
+
+```{r}
+write_csv(
+  timing_summary,
+  "PWHL_timing_success_summary.csv"
+)
+
+write_csv(
+  deficit_summary,
+  "PWHL_comeback_by_goal_deficit.csv"
+)
+
+write_csv(
+  period_summary,
+  "PWHL_period_comparison.csv"
+)
+```
+
+## 11. Data checks
+
+Use these checks to confirm how many events and outcomes are included in each part of the analysis.
+
+```{r}
+cat("\n========== PWHL GOALIE-PULL ANALYSIS ==========\n")
+
+cat("\nAll candidate events in periods 1–7:", nrow(all_pulls))
+cat("\nHigh-confidence timed pulls in final five minutes:", nrow(timed_pulls))
+
+cat(
+  "\nShootout-period candidate events:",
+  sum(all_pulls$period %in% 5:7, na.rm = TRUE)
+)
+
+cat(
+  "\nShootout games with a winner identified:",
+  nrow(shootout_winners)
+)
+
+cat("\n\nCandidate events by period:\n")
+print(period_summary)
+
+cat("\n\nOutcomes by period:\n")
+print(all_pulls %>% count(period_label, outcome, .drop = FALSE))
+
+cat("\n\nTiming summary:\n")
+print(timing_summary)
+
+cat("\n\nComeback summary:\n")
+print(deficit_summary)
+```
+
+## Interpretation notes
+
+When interpreting the graphs, keep the sample definitions in mind:
+
+1. Graphs 1–3 use the high-confidence timed-pull sample. They include periods 1–4, the final five minutes, trailing teams, and six-skater situations.
+2. Graph 4 uses all candidate events in periods 1–7. It is designed to retain the shootout-period records and is not directly comparable to the filtered counts in Graphs 1–3.
+3. A win after a goalie pull does not prove that the pull caused the win. The graphs describe the outcomes associated with candidate pull events.
+4. Periods 5–7 are shown separately as shootout-period records. They are not treated as minutes remaining on a normal game clock.
