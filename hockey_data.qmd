@@ -1,0 +1,32 @@
+---
+title: "hockey_data"
+format: html
+---
+
+```{r}
+# Install fastRhockey
+install.packages("fastRhockey")
+
+# Load packages
+library(fastRhockey)
+library(tidyverse)
+```
+```{r}
+# Check package version
+packageVersion("fastRhockey")
+
+# Check available NHL and PWHL functions
+ls("package:fastRhockey", pattern = "load_nhl_pbp|load_pwhl_pbp")
+```
+
+```{r}
+nhl_data<-load_nhl_pbp(seasons = 2024:2026)
+dim(nhl_data)
+
+
+glimpse(nhl_data)
+
+```
+
+
+
