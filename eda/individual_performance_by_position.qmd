@@ -3,3 +3,280 @@ title: "individual_performance_by_position"
 format: html
 ---
 
+```{r}
+nhl_games<-read_csv("../data/raw/nhl_games_2024_2026.csv")
+pwl_games<-read_csv("../data/raw/pwhl_games_2024_2026.csv")
+
+```
+
+```{r}
+library(tidyverse)
+
+# the periods that appear in the data
+pwl_games |>
+  count(period_of_game, sort = TRUE)
+
+# events that occur overtime
+pwl_games |>
+  filter(period_of_game > 3) |>
+  count(event, sort = TRUE)
+
+#players and positions for goals overtime
+overtime_goals <- pwl_games |>
+  filter(
+    period_of_game == "4",
+    event == "goal"
+  ) |>
+  group_by(
+    player_id,
+    player_name_first,
+    player_name_last,
+    player_position
+  ) |>
+  summarise(
+    overtime_goals = n(),
+    .groups = "drop"
+  ) |>
+  arrange(desc(overtime_goals))
+
+overtime_goals
+```
+```{r}
+overtime_goals |>
+  slice_max(overtime_goals, n = 15, with_ties = FALSE) |>
+  mutate(
+    player = paste(player_name_first, player_name_last),
+    player = reorder(player, overtime_goals)
+  ) |>
+  ggplot(aes(x = player, y = overtime_goals, fill = player_position)) +
+  geom_col() +
+  coord_flip() +
+  labs(
+    title = "Top 15 PWHL Players by Overtime Goals",
+    subtitle = "Total goals scored during the fourth period",
+    x = NULL,
+    y = "Overtime Goals",
+    fill = "Position"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+
+
+library(tidyverse)
+#getting the overtime goals data
+
+overtime_goals <- pwl_games |>
+  filter(
+    period_of_game == "4",
+    event == "goal"
+  ) |>
+  mutate(
+    team_name = case_when(
+      team_id == home_team_id ~ home_team,
+      team_id == away_team_id ~ away_team,
+      TRUE ~ NA_character_
+    )
+  ) |>
+  group_by(
+    player_id,
+    player_name_first,
+    player_name_last,
+    player_position,
+    team_id,
+    team_name
+  ) |>
+  summarise(
+    overtime_goals = n(),
+    .groups = "drop"
+  ) |>
+  arrange(desc(overtime_goals))
+
+
+#checking the team info
+
+overtime_goals |>
+  select(
+    player_name_first,
+    player_name_last,
+    player_position,
+    team_id,
+    team_name,
+    overtime_goals
+  ) |>
+  arrange(desc(overtime_goals))
+
+
+# removing missing team names
+overtime_goals |>
+  filter(is.na(team_name))
+
+
+
+#  Individual player performance
+# Top 15 players by overtime goals
+
+
+player_overtime_plot <- overtime_goals |>
+  slice_max(
+    overtime_goals,
+    n = 15,
+    with_ties = FALSE
+  ) |>
+  mutate(
+    player = paste(
+      player_name_first,
+      player_name_last,
+      "-",
+      team_name,
+      "(",
+      team_id,
+      ")"
+    ),
+    player = reorder(player, overtime_goals)
+  ) |>
+  ggplot(
+    aes(
+      x = player,
+      y = overtime_goals,
+      fill = team_name
+    )
+  ) +
+  geom_col() +
+  coord_flip() +
+  scale_fill_viridis_d(option = "turbo") +
+  labs(
+    title = "Top 15 PWHL Players by Overtime Goals",
+    subtitle = "Individual overtime scoring performance by team",
+    x = NULL,
+    y = "Number of Overtime Goals",
+    fill = "Team",
+    caption = "Source: PWHL game data"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(
+      size = 16,
+      face = "bold"
+    ),
+    plot.subtitle = element_text(
+      size = 11,
+      colour = "gray40"
+    ),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+player_overtime_plot
+
+
+
+# 4. Overtime goals by player position
+# and team
+
+
+overtime_position <- overtime_goals |>
+  group_by(
+    player_position,
+    team_name,
+    team_id
+  ) |>
+  summarise(
+    total_goals = sum(overtime_goals),
+    .groups = "drop"
+  )
+
+
+position_overtime_plot <- ggplot(
+  overtime_position,
+  aes(
+    x = player_position,
+    y = total_goals,
+    fill = team_name
+  )
+) +
+  geom_col() +
+  scale_fill_viridis_d(option = "turbo") +
+  labs(
+    title = "PWHL Overtime Goals by Position and Team",
+    subtitle = "Comparing team scoring contributions across positions",
+    x = "Player Position",
+    y = "Number of Overtime Goals",
+    fill = "Team",
+    caption = "Source: PWHL game data"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(
+      size = 16,
+      face = "bold"
+    ),
+    plot.subtitle = element_text(
+      size = 11,
+      colour = "gray40"
+    ),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+position_overtime_plot
+
+
+
+#  Team overtime goal totals
+
+
+team_overtime <- overtime_goals |>
+  group_by(team_name, team_id) |>
+  summarise(
+    total_goals = sum(overtime_goals),
+    .groups = "drop"
+  ) |>
+  arrange(desc(total_goals))
+
+team_overtime
+
+
+
+#  Bar chart: Overtime goals by team
+
+
+team_overtime |>
+  mutate(
+    team_label = paste(team_name, "(", team_id, ")"),
+    team_label = reorder(team_label, total_goals)
+  ) |>
+  ggplot(
+    aes(
+      x = team_label,
+      y = total_goals,
+      fill = team_name
+    )
+  ) +
+  geom_col(show.legend = FALSE) +
+  coord_flip() +
+  scale_fill_viridis_d(option = "turbo") +
+  labs(
+    title = "Total PWHL Overtime Goals by Team",
+    subtitle = "Comparing total overtime scoring across teams",
+    x = NULL,
+    y = "Number of Overtime Goals",
+    caption = "Source: PWHL game data"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(
+      size = 16,
+      face = "bold"
+    ),
+    plot.subtitle = element_text(
+      size = 11,
+      colour = "gray40"
+    ),
+    panel.grid.minor = element_blank()
+  )
+
+
+```
+
