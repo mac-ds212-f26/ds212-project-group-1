@@ -480,9 +480,13 @@ chart4
 
 ## 9. Combine the main graphs
 
+
 ```{r}
-combined_graph <- (chart1 / chart2) / (chart3 / chart4) +
-  plot_layout(heights = c(1, 1))
+combined_graph <- wrap_plots(
+  chart1, chart2, chart3, chart4,
+  ncol = 2,
+  nrow = 2
+)
 
 combined_graph
 
