@@ -3,3 +3,141 @@ title: "empty_net_over_time"
 format: html
 ---
 
+```{r}
+nhl_games<-read_csv("../data/raw/nhl_games_2024_2026.csv")
+pwl_games<-read_csv("../data/raw/pwhl_games_2024_2026.csv")
+```
+
+```{r}
+
+
+library(ggplot2)
+library(dplyr)
+library(plotly)
+
+empty_net_data <- pwl_games |>
+  filter(empty_net == 1, !is.na(game_date)) |>
+  mutate(game_date = as.Date(game_date)) |>
+  count(game_date)
+
+empty_net_plot <- ggplot(
+  empty_net_data,
+  aes(
+    x = game_date,
+    y = n,
+    text = paste(
+      "Date:", game_date,
+      "<br>Empty-net events:", n
+    )
+  )
+) +
+  geom_line(color = "#2878B5", linewidth = 1) +
+  geom_point(color = "#E07A5F", size = 2.5) +
+  labs(
+    title = "Empty-Net Events Over Time",
+    subtitle = "Daily frequency of empty-net events",
+    x = "Game date",
+    y = "Number of empty-net events"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    panel.grid.minor = element_blank()
+  )
+
+ggplotly(empty_net_plot, tooltip = "text")
+
+```
+```{r}
+
+library(tidyverse)
+library(plotly)
+
+# 1. Filter overtime goalie changes and count by year
+
+overtime_goalie_data <- pwl_games |>
+  filter(
+    period_of_game == "4",
+    event == "goalie_change",
+    !is.na(game_date)
+  ) |>
+  mutate(
+    game_date = as.Date(game_date),
+    year = as.integer(format(game_date, "%Y"))
+  ) |>
+  count(year, name = "goalie_pulls")
+
+# 2. Create a complete list of years
+# This ensures years with zero events are also represented
+
+year_data <- tibble(
+  year = seq(
+    min(overtime_goalie_data$year),
+    max(overtime_goalie_data$year)
+  )
+) |>
+  left_join(overtime_goalie_data, by = "year") |>
+  mutate(
+    goalie_pulls = replace_na(goalie_pulls, 0)
+  )
+
+# 3. Create interactive Plotly bar chart
+
+overtime_plot <- plot_ly(
+  data = year_data,
+  x = ~year,
+  y = ~goalie_pulls,
+  type = "bar",
+  marker = list(
+    color = "steelblue"
+  ),
+  hovertemplate = paste(
+    "Year: %{x}",
+    "<br>Overtime goalie changes: %{y}",
+    "<extra></extra>"
+  )
+) |>
+  layout(
+    title = list(
+      text = "Overtime Goalie Changes Over the Years",
+      x = 0.05
+    ),
+    xaxis = list(
+      title = "Year",
+      tickmode = "linear",
+      dtick = 1
+    ),
+    yaxis = list(
+      title = "Number of Goalie Changes",
+      rangemode = "tozero"
+    ),
+    sliders = list(
+      list(
+        active = 0,
+        currentvalue = list(
+          prefix = "Selected Year: "
+        ),
+        steps = lapply(
+          seq_len(nrow(year_data)),
+          function(i) {
+            list(
+              method = "update",
+              args = list(
+                list(
+                  x = list(year_data$year[i]),
+                  y = list(year_data$goalie_pulls[i])
+                )
+              ),
+              label = as.character(year_data$year[i])
+            )
+          }
+        )
+      )
+    )
+  )
+
+overtime_plot
+
+```
+
+
