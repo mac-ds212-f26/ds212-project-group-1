@@ -8,46 +8,87 @@ nhl_games<-read_csv("../data/raw/nhl_games_2024_2026.csv")
 pwl_games<-read_csv("../data/raw/pwhl_games_2024_2026.csv")
 ```
 
+
+
 ```{r}
-
-
-library(ggplot2)
-library(dplyr)
+library(tidyverse)
 library(plotly)
+library(lubridate)
 
-empty_net_data <- pwl_games |>
-  filter(empty_net == 1, !is.na(game_date)) |>
-  mutate(game_date = as.Date(game_date)) |>
-  count(game_date)
 
-empty_net_plot <- ggplot(
-  empty_net_data,
-  aes(
-    x = game_date,
-    y = n,
-    text = paste(
-      "Date:", game_date,
-      "<br>Empty-net events:", n
-    )
+# getting goals that happened overtime
+#
+pwhl_late_goals <- pwl_games |> 
+  filter(
+    (event == "goal" | goal == TRUE),
+    as.numeric(period_of_game) >= 3
+  ) |> 
+  mutate(
+    game_date = as.Date(game_date),
+    month_year = floor_date(game_date, unit = "month")
   )
-) +
-  geom_line(color = "#2878B5", linewidth = 1) +
-  geom_point(color = "#E07A5F", size = 2.5) +
+
+
+# 2. Aggregate by Month
+
+pwhl_monthly_late <- pwhl_late_goals |> 
+  group_by(month_year) |> 
+  summarize(
+    total_goals_p3_plus = n(),
+    games_with_goals = n_distinct(game_id),
+    .groups = "drop"
+  ) |> 
+  filter(!is.na(month_year)) |> 
+  arrange(month_year)
+
+p <- ggplot(pwhl_monthly_late, aes(
+  x = month_year, 
+  y = total_goals_p3_plus,
+  text = paste0(
+    "<b>Month:</b> ", format(month_year, "%B %Y"), "<br>",
+    "<b>Late-Game Goals (P3 & OT):</b> ", total_goals_p3_plus, "<br>",
+    "<b>Games with Goals:</b> ", games_with_goals
+  )
+)) +
+  geom_line(color = "#6f42c1", linewidth = 1.2, group = 1) +
+  geom_point(color = "#6f42c1", fill = "#d1c4e9", size = 3.5, shape = 21, stroke = 1.5) +
+  scale_x_date(date_labels = "%b %Y", date_breaks = "1 month") +
+  scale_y_continuous(
+    limits = c(0, max(pwhl_monthly_late$total_goals_p3_plus) + 2)
+  ) +
   labs(
-    title = "Empty-Net Events Over Time",
-    subtitle = "Daily frequency of empty-net events",
-    x = "Game date",
-    y = "Number of empty-net events"
+    title = "PWHL Goals Overtime by Month (2024–2026)",
+    x = "Month",
+    y = "Goals Scored (Period 3+)"
   ) +
   theme_minimal(base_size = 13) +
   theme(
-    plot.title = element_text(face = "bold", size = 16),
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    axis.text.x = element_text(angle = 45, hjust = 1),
     panel.grid.minor = element_blank()
   )
 
-ggplotly(empty_net_plot, tooltip = "text")
 
+plotly_late_slider <- ggplotly(p, tooltip = "text") |> 
+  layout(
+    xaxis = list(
+      rangeslider = list(type = "date"),
+      rangeselector = list(
+        buttons = list(
+          list(count = 3, label = "3m", step = "month", stepmode = "backward"),
+          list(count = 6, label = "6m", step = "month", stepmode = "backward"),
+          list(count = 1, label = "1y", step = "year", stepmode = "backward"),
+          list(step = "all", label = "All")
+        )
+      )
+    ),
+    hoverlabel = list(bgcolor = "white", font = list(family = "sans-serif"))
+  )
+
+# Display the interactive plot
+plotly_late_slider
 ```
+
 ```{r}
 
 library(tidyverse)
@@ -57,7 +98,7 @@ library(plotly)
 
 overtime_goalie_data <- pwl_games |>
   filter(
-    period_of_game == "4",
+    period_of_game >"3",
     event == "goalie_change",
     !is.na(game_date)
   ) |>
