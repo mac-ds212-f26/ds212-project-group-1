@@ -291,6 +291,7 @@ ggplot(deficit_results,
     panel.grid.major.x = element_blank(),
     panel.grid.minor = element_blank()
   )
+ggsave("../figures/nhl_deficit.png")
 ```
 
 ```{r}
@@ -393,12 +394,13 @@ ggplot(pull_timing, aes(x = minute_label, fill = success)) +
     panel.grid.major.x = element_blank(),
     panel.grid.minor = element_blank()
   )
+ggsave("../figures/nhl_minutes.png")
 ```
 
 
 
 
-```{r}
+```{r, eval=FALSE}
 #Don't run this, you will be here for 20 minutes 
 # ---- 1. Player -> position lookup (only for games with a pull) ----
 get_roster <- function(gid) {
@@ -446,10 +448,7 @@ goals_after_pull <- results_5min %>%
     split  = if_else(scoring_side == team, "Pulling team", "Opponent")
   ) %>%
   filter(!is.na(pos_group))
-```
 
-
-```{r}
 # ---- 2b. Goals scored by the PULLING team after the pull ----
 goals_after_pull <- results_5min %>%
   select(game_id, team, pull_sortOrder = sortOrder) %>%
@@ -459,57 +458,6 @@ goals_after_pull <- results_5min %>%
   left_join(positions %>% select(playerId, pos_group), by = "playerId") %>%
   mutate(season = as.integer(substr(game_id, 1, 4))) %>%
   filter(!is.na(pos_group))
-
-# ---- 3. Counts per season / position ----
-pos_levels <- c("Forward", "Defense")
-pos_cols   <- c(Forward = "#1f77b4", Defense = "#ff7f0e")
-
-pie_data <- goals_after_pull %>%
-  count(season, pos_group) %>%
-  complete(season, pos_group = pos_levels, fill = list(n = 0))
-
-seasons <- sort(unique(pie_data$season))
-
-# ---- 4. Plotly: one pie per season, slider toggles visibility ----
-fig <- plot_ly()
-
-for (s in seasons) {
-  d <- pie_data %>%
-    filter(season == s) %>%
-    arrange(match(pos_group, pos_levels))
-
-  fig <- fig %>% add_pie(
-    data = d,
-    labels = ~pos_group, values = ~n,
-    marker = list(colors = unname(pos_cols[d$pos_group])),
-    sort = FALSE,
-    textinfo = "label+percent",
-    hovertemplate = "%{label}: %{value} goals (%{percent})<extra></extra>",
-    visible = (s == seasons[1])
-  )
-}
-
-steps <- lapply(seq_along(seasons), function(k) {
-  vis <- rep(FALSE, length(seasons))
-  vis[k] <- TRUE
-  list(
-    method = "update",
-    label  = paste0(seasons[k], "-", substr(seasons[k] + 1, 3, 4)),
-    args   = list(list(visible = vis))
-  )
-})
-
-fig <- fig %>% layout(
-  title = "Who scores for the team that pulled its goalie?",
-  sliders = list(list(
-    active = 0, currentvalue = list(prefix = "Season: "),
-    pad = list(t = 30), steps = steps
-  )),
-  showlegend = TRUE
-)
-
-fig
-```
 
 ```{r}
 # ---- 3. Counts per season / position ----
@@ -552,8 +500,8 @@ ggplot(bar_data, aes(x = season_label, y = n, fill = pos_group)) +
     panel.grid.minor = element_blank(),
     strip.placement = "outside"
   )
+ggsave("../figures/nhl_positions.png")
 ```
-
 
 
 ```{r}
@@ -598,44 +546,6 @@ all_teams <- sort(unique(pie_data$tri))
 
 # Fixed color per team so colors stay consistent as the slider moves
 team_cols <- setNames(grDevices::hcl.colors(length(all_teams), "Dark 3"), all_teams)
-
-# ---- Plotly: one pie per season, slider toggles visibility ----
-fig <- plot_ly()
-
-for (s in seasons) {
-  d <- pie_data %>% filter(season == s) %>% arrange(desc(n))
-
-  fig <- fig %>% add_pie(
-    data = d,
-    labels = ~tri, values = ~n,
-    marker = list(colors = unname(team_cols[d$tri])),
-    sort = FALSE,
-    textinfo = "label+percent",
-    hovertemplate = "%{label}: %{value} goals (%{percent})<extra></extra>",
-    visible = (s == seasons[1])
-  )
-}
-
-steps <- lapply(seq_along(seasons), function(k) {
-  vis <- rep(FALSE, length(seasons))
-  vis[k] <- TRUE
-  list(
-    method = "update",
-    label  = paste0(seasons[k], "-", substr(seasons[k] + 1, 3, 4)),
-    args   = list(list(visible = vis))
-  )
-})
-
-fig <- fig %>% layout(
-  title = "Which teams score after pulling their goalie? (trailing, last 5 min)",
-  sliders = list(list(
-    active = 0, currentvalue = list(prefix = "Season: "),
-    pad = list(t = 30), steps = steps
-  )),
-  showlegend = TRUE
-)
-
-fig
 ```
 
 
@@ -689,6 +599,7 @@ ggplot(bar_data, aes(x = division, y = n, fill = division, group = tri)) +
     axis.text.x = element_blank(),
     strip.placement = "outside"
   )
+ggsave("../figures/nhl_teams.png")
 ```
 
 
@@ -800,6 +711,7 @@ pull_goals %>%
     panel.grid.major.x = element_blank(),
     panel.grid.minor = element_blank()
   )
+ggsave("../figures/pwhl_teams.png")
 ```
 
 
@@ -822,6 +734,7 @@ pull_goals %>%
     panel.grid.major.x = element_blank(),
     panel.grid.minor = element_blank()
   )
+ggsave("../figures/pwhl_positions.png")
 ```
 
 
