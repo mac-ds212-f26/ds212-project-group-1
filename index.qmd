@@ -1,62 +1,719 @@
 ---
 title: "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?"
+output:
+  html_document:
+    theme: null
+    highlight: null
+    self_contained: true
+    mathjax: null
 ---
 
-```{r}
-# a test code chunk
+```{r setup, include=FALSE}
+# echo = FALSE keeps the page clean for readers. Set echo = TRUE to show code.
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+
+library(dplyr)
+library(tidyr)
+library(readr)
+library(hms)
+library(stringr)
+library(scales)
+library(plotly)
+library(purrr)
+library(jsonlite)
+library(htmltools)
 ```
 
-We use data from the National Hockey League (NHL) and the Professional Women's Hockey League (PWHL), from 2024 to 2026 (3 full seasons).
-We obtain play-by-play information using the `fastRhockey` package to get game-event level data for 320 PWHL games (for 8 teams) and 4192 NHL games (for 32 games).
+```{r read-data, include=FALSE}
+nhl_raw  <- read_csv("../Project/data/raw/nhl_games_2024_2026.csv")
+pwhl_raw <- read_csv("../Project/data/raw/pwhl_games_2024_2026.csv")
+```
 
-A hockey game is split into three periods, each 20 minutes long.
-Each team is allowed to have at most six players on the ice at any time: 1 goaltender and 5 skaters.
-Skaters can be forwards (F) or defenders (D); each team has two defenders and three forwards (two wingers and one center).
-Towards the end of the third period, the losing team can pull their goaltender to have an extra skater on the ice.
-This is high-risk, high-reward, because if the team that is winning gains the puck, there is no one to block a potential shot on goal (which could increase the goal differential between the two teams), but it could also give the losing team more power to attack and potentially even out the score to force an overtime.
-A goal scored when the net is empty is called an empty-net goal.
+```{r nhl-cleaning, include=FALSE}
+# =====================================================================
+# NHL DATA CLEANING  (every object ends in _nhl)
+# =====================================================================
 
-In our data, we let the net be empty is there if a goalie change event in the last 5 minutes of the game and the goalie change event is for the losing team (a winning team would never pull their goalie because of the potential risk).
-Then, we classify if the team that pulled their goalie won or lost.
+events_nhl <- nhl_raw %>%
+  arrange(game_id, sortOrder) %>%
+  group_by(game_id) %>%
+  fill(details.awayScore, details.homeScore, .direction = "down") %>%
+  ungroup() %>%
+  mutate(
+    t = as.numeric(timeInPeriod),
+    # hours field = real minutes, minutes field = real seconds
+    elapsed_sec = (t %/% 3600) * 60 + (t %% 3600) %/% 60,
+    situationId = as.character(situationCode),
+    away_goalie = str_sub(situationCode, 1, 1),
+    home_goalie = str_sub(situationCode, 4, 4)
+  ) %>%
+  group_by(game_id) %>%
+  arrange(sortOrder, .by_group = TRUE) %>%
+  mutate(
+    prev_away_goalie = lag(away_goalie),
+    prev_home_goalie = lag(home_goalie)
+  ) %>%
+  ungroup()
 
-### Comparing Goalie Pulls in the NHL and PWHL
+away_pulls_nhl <- events_nhl %>%
+  filter(
+    prev_away_goalie == "1",
+    away_goalie == "0",
+    periodDescriptor.number == 3,
+    elapsed_sec >= 900
+  ) %>%
+  transmute(
+    game_id,
+    team = "Away",
+    situationCode,
+    score_at_pull = details.awayScore,
+    opponent_score_at_pull = details.homeScore,
+    periodDescriptor.number,
+    elapsed_sec,
+    sortOrder
+  )
 
-**Effectiveness of Goalie Pulls**
+home_pulls_nhl <- events_nhl %>%
+  filter(
+    prev_home_goalie == "1",
+    home_goalie == "0",
+    periodDescriptor.number == 3,
+    elapsed_sec >= 900
+  ) %>%
+  transmute(
+    game_id,
+    team = "Home",
+    situationCode,
+    score_at_pull = details.homeScore,
+    opponent_score_at_pull = details.awayScore,
+    periodDescriptor.number,
+    elapsed_sec,
+    sortOrder
+  )
 
-We examined whether the timing of a goalie pull was associated with the team's likelihood of winning.
+pulls_5min_nhl <- bind_rows(away_pulls_nhl, home_pulls_nhl) %>%
+  filter(score_at_pull < opponent_score_at_pull) %>%
+  mutate(score_deficit = opponent_score_at_pull - score_at_pull) %>%
+  arrange(game_id, team, sortOrder) %>%
+  group_by(game_id, team) %>%
+  slice(1) %>%
+  ungroup()
 
-In the PWHL, of the 88 recorded goalie pulls, only four resulted in wins for the team that pulled its goaltender, corresponding to an overall observed win rate of approximately 4.5%.
-When examining win rates by timing, teams pulling their goalies with one to two minutes remaining had the highest observed win rate at 9.1%, followed by 7.7% for pulls occurring with three to four minutes remaining.
-No wins were observed in the other time intervals.
+team_side_nhl <- events_nhl %>%
+  filter(typeDescKey == "goal",
+         periodDescriptor.periodType != "SO") %>%
+  arrange(game_id, sortOrder) %>%
+  group_by(game_id) %>%
+  mutate(
+    home_scored = details.homeScore > lag(details.homeScore, default = 0)
+  ) %>%
+  ungroup() %>%
+  mutate(side = if_else(home_scored, "Home", "Away")) %>%
+  distinct(game_id, details.eventOwnerTeamId, side)
 
-The NHL showed a similar overall outcome.
-Across 2,633 recorded attempts, teams that pulled their goaltenders won 117 games and lost 2,516, resulting in an observed win rate of approximately 4.4%.
-This is close to the 4.5% observed in the PWHL, suggesting that successful game outcomes following a goalie pull are uncommon in both leagues.
+so_goals_nhl <- events_nhl %>%
+  filter(periodDescriptor.periodType == "SO",
+         typeDescKey == "goal") %>%
+  count(game_id, details.eventOwnerTeamId, name = "so_goals")
 
-We also investigated whether the size of the goal deficit was associated with comeback success.
-In the PWHL, teams trailing by one goal had an observed win rate of 7.1%, compared with 2.8% for teams trailing by two goals.
-No wins were observed among the attempts made by teams trailing by three or four goals.
-These findings suggest that overcoming a larger deficit is more difficult, although the small sample sizes at larger deficits limit the conclusions we can draw.
+so_winners_nhl <- so_goals_nhl %>%
+  left_join(team_side_nhl, by = c("game_id", "details.eventOwnerTeamId")) %>%
+  filter(!is.na(side)) %>%
+  group_by(game_id) %>%
+  slice_max(so_goals, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  select(game_id, so_winner = side)
 
-The NHL results showed an even clearer decline in win rates as the goal deficit increased.
-Teams trailing by one goal had a win rate of approximately 7.3%, compared with 1.4% for teams trailing by two goals and 0.8% for teams trailing by three goals.
-No wins were recorded among teams trailing by four or five goals.
-This pattern suggests that the likelihood of completing a comeback decreases substantially as the score deficit increases.
+final_scores_nhl <- events_nhl %>%
+  group_by(game_id) %>%
+  summarise(
+    away_final = max(details.awayScore, na.rm = TRUE),
+    home_final = max(details.homeScore, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  left_join(so_winners_nhl, by = "game_id") %>%
+  mutate(
+    away_final = away_final + (!is.na(so_winner) & so_winner == "Away"),
+    home_final = home_final + (!is.na(so_winner) & so_winner == "Home")
+  )
 
-**Home and Away Differences in the NHL**
+results_5min_nhl <- pulls_5min_nhl %>%
+  select(-any_of(c(
+    "away_final", "home_final",
+    "final_team_score", "final_opponent_score",
+    "outcome", "seconds_remaining", "minutes_remaining"
+  ))) %>%
+  left_join(final_scores_nhl, by = "game_id") %>%
+  mutate(
+    final_team_score     = if_else(team == "Away", away_final, home_final),
+    final_opponent_score = if_else(team == "Away", home_final, away_final),
+    seconds_remaining    = 1200 - elapsed_sec,
+    minutes_remaining    = seconds_remaining / 60,
+    outcome = case_when(
+      is.na(final_team_score) ~ NA_character_,
+      final_team_score > final_opponent_score ~ "Win",
+      final_team_score == final_opponent_score ~ "Tie",
+      TRUE ~ "Loss"
+    )
+  )
+
+deficit_results_nhl <- results_5min_nhl %>%
+  group_by(score_deficit) %>%
+  summarise(
+    attempts = n(),
+    wins   = sum(outcome == "Win"),
+    ties   = sum(outcome == "Tie"),
+    losses = sum(outcome == "Loss"),
+    success_rate = mean(outcome %in% c("Win", "Tie")) * 100,
+    .groups = "drop"
+  )
+
+# Home vs away win rates (feeds the big-number callouts)
+home_away_nhl <- results_5min_nhl %>%
+  filter(!is.na(outcome)) %>%
+  group_by(team) %>%
+  summarise(
+    pulls = n(),
+    wins  = sum(outcome == "Win"),
+    rate  = 100 * wins / pulls,
+    .groups = "drop"
+  )
+
+# ---- Team lookup: team id -> three-letter code ----
+# (expects columns "id", "triCode"; adjust if the API returns different names)
+teams_nhl <- jsonlite::fromJSON("https://api.nhle.com/stats/rest/en/team")$data %>%
+  transmute(team_id = id, tri = triCode)
+
+# ---- Goals table, keeping the scoring team's id ----
+goals_team_nhl <- events_nhl %>%
+  filter(typeDescKey == "goal",
+         periodDescriptor.periodType != "SO") %>%
+  arrange(game_id, sortOrder) %>%
+  group_by(game_id) %>%
+  mutate(home_scored = details.homeScore > lag(details.homeScore, default = 0)) %>%
+  ungroup() %>%
+  transmute(
+    game_id,
+    goal_sortOrder = sortOrder,
+    scoring_side   = if_else(home_scored, "Home", "Away"),
+    team_id        = details.eventOwnerTeamId
+  )
+
+# ---- Goals by the pulling team after the pull (feeds the team chart) ----
+goals_by_team_nhl <- results_5min_nhl %>%
+  select(game_id, team, pull_sortOrder = sortOrder) %>%
+  inner_join(goals_team_nhl, by = "game_id") %>%
+  filter(goal_sortOrder > pull_sortOrder,
+         scoring_side == team) %>%
+  left_join(teams_nhl, by = "team_id") %>%
+  mutate(
+    tri    = coalesce(tri, as.character(team_id)),   # fall back to id if lookup misses
+    season = as.integer(substr(game_id, 1, 4))
+  )
+
+# Roster file only needs playerId and pos_group
+positions_nhl <- read_csv("../Project/data/processed/nhl_roster.csv")
+
+goals_nhl <- events_nhl %>%
+  filter(typeDescKey == "goal",
+         periodDescriptor.periodType != "SO") %>%
+  arrange(game_id, sortOrder) %>%
+  group_by(game_id) %>%
+  mutate(home_scored = details.homeScore > lag(details.homeScore, default = 0)) %>%
+  ungroup() %>%
+  transmute(
+    game_id,
+    goal_sortOrder = sortOrder,
+    scoring_side   = if_else(home_scored, "Home", "Away"),
+    playerId       = details.scoringPlayerId
+  )
+
+# Goals scored by the PULLING team after the pull
+goals_after_pull_nhl <- results_5min_nhl %>%
+  select(game_id, team, pull_sortOrder = sortOrder) %>%
+  inner_join(goals_nhl, by = "game_id") %>%
+  filter(goal_sortOrder > pull_sortOrder,
+         scoring_side == team) %>%
+  left_join(positions_nhl %>% select(playerId, pos_group), by = "playerId") %>%
+  mutate(season = as.integer(substr(game_id, 1, 4))) %>%   # 2024 = 2024-25
+  filter(!is.na(pos_group))
+
+pos_levels <- c("Forward", "Defense")
+pos_cols   <- c(Forward = "#1f77b4", Defense = "#ff7f0e")
+
+pos_bar_nhl <- goals_after_pull_nhl %>%
+  distinct(game_id, goal_sortOrder, .keep_all = TRUE) %>%
+  filter(pos_group %in% pos_levels) %>%
+  count(season, pos_group) %>%
+  complete(season, pos_group = pos_levels, fill = list(n = 0)) %>%
+  mutate(
+    season_label = paste0(season, "-", substr(season + 1, 3, 4)),
+    pos_group    = factor(pos_group, levels = pos_levels)
+  )
+
+pull_timing_nhl <- results_5min_nhl %>%
+  filter(!is.na(outcome), !is.na(minutes_remaining), minutes_remaining > 0) %>%
+  mutate(
+    minute_label = cut(
+      minutes_remaining,
+      breaks = c(0, 1, 2, 3, 4, 5),
+      labels = c("0-1", "1-2", "2-3", "3-4", "4-5"),
+      right = TRUE
+    ),
+    minute_label = factor(minute_label, levels = c("0-1", "1-2", "2-3", "3-4", "4-5")),
+    success = if_else(outcome %in% c("Win", "Tie"), "Success (Win)", "No success (Loss)")
+  ) %>%
+  filter(!is.na(minute_label))
+
+timing_counts_nhl <- pull_timing_nhl %>%
+  count(minute_label, success) %>%
+  complete(minute_label, success, fill = list(n = 0L))
+
+rates_nhl <- pull_timing_nhl %>%
+  group_by(minute_label) %>%
+  summarise(
+    total = n(),
+    rate  = mean(success == "Success (Win)"),
+    .groups = "drop"
+  )
+
+# Divisions change over time, so look them up season by season
+# (needs an internet connection when you knit)
+season_info_nhl <- jsonlite::fromJSON("https://api-web.nhle.com/v1/standings-season")$seasons
+
+get_divisions_nhl <- function(s) {
+  end  <- season_info_nhl$standingsEnd[season_info_nhl$id == s * 10000 + s + 1]
+  date <- min(as.Date(end), Sys.Date())
+  st <- jsonlite::fromJSON(
+    paste0("https://api-web.nhle.com/v1/standings/", date))$standings
+  tibble(season = s, tri = st$teamAbbrev$default, division = st$divisionName)
+}
+
+divisions_nhl <- bind_rows(lapply(sort(unique(goals_by_team_nhl$season)),
+                                  get_divisions_nhl))
+
+# Sanity check: should be empty. Anything listed here didn't match a division
+# and is silently dropped from the team chart.
+unmatched_nhl <- goals_by_team_nhl %>%
+  distinct(season, tri) %>%
+  anti_join(divisions_nhl, by = c("season", "tri"))
+
+team_bar_nhl <- goals_by_team_nhl %>%
+  count(season, tri) %>%
+  left_join(divisions_nhl, by = c("season", "tri")) %>%
+  filter(!is.na(division)) %>%
+  mutate(season_label = paste0(season, "-", substr(season + 1, 3, 4)))
+```
+
+```{r pwhl-cleaning, include=FALSE}
+# =====================================================================
+# PWHL DATA CLEANING  (every object ends in _pwhl)
+# =====================================================================
+
+canon_team_pwhl <- function(x) {
+  case_when(
+    str_detect(x, regex("boston",    ignore_case = TRUE)) ~ "Boston Fleet",
+    str_detect(x, regex("minnesota", ignore_case = TRUE)) ~ "Minnesota Frost",
+    str_detect(x, regex("montr",     ignore_case = TRUE)) ~ "Montréal Victoire",
+    str_detect(x, regex("new york",  ignore_case = TRUE)) ~ "New York Sirens",
+    str_detect(x, regex("ottawa",    ignore_case = TRUE)) ~ "Ottawa Charge",
+    str_detect(x, regex("toronto",   ignore_case = TRUE)) ~ "Toronto Sceptres",
+    str_detect(x, regex("seattle",   ignore_case = TRUE)) ~ "Seattle Torrent",
+    str_detect(x, regex("vancouver", ignore_case = TRUE)) ~ "Vancouver Goldeneyes",
+    TRUE ~ x
+  )
+}
+
+ev_pwhl <- pwhl_raw %>%
+  mutate(
+    home_name = canon_team_pwhl(home_team),
+    away_name = canon_team_pwhl(away_team)
+  ) %>%
+  arrange(game_id, sec_from_start) %>%
+  mutate(
+    is_goal   = tolower(event) == "goal",
+    home_goal = is_goal & team_id == home_team_id,
+    away_goal = is_goal & team_id == away_team_id,
+    scoring_name = case_when(
+      home_goal ~ home_name,
+      away_goal ~ away_name,
+      TRUE      ~ NA_character_
+    )
+  ) %>%
+  group_by(game_id) %>%
+  mutate(
+    # score BEFORE each event
+    home_score = cumsum(coalesce(home_goal, FALSE)) - coalesce(home_goal, FALSE),
+    away_score = cumsum(coalesce(away_goal, FALSE)) - coalesce(away_goal, FALSE)
+  ) %>%
+  ungroup()
+
+late_pwhl <- ev_pwhl %>%
+  filter(sec_from_start >= 3300, sec_from_start <= 3600,
+         period_of_game %in% c(3, "3", "3rd"))
+
+pulls_pwhl <- bind_rows(
+  late_pwhl %>% filter(skaters_home == 6, home_score < away_score) %>%
+    transmute(game_id, pull_team = home_name, pull_sec = sec_from_start),
+  late_pwhl %>% filter(skaters_away == 6, away_score < home_score) %>%
+    transmute(game_id, pull_team = away_name, pull_sec = sec_from_start)
+) %>%
+  group_by(game_id, pull_team) %>%
+  summarise(pull_sec = min(pull_sec), .groups = "drop")
+
+pull_goals_pwhl <- ev_pwhl %>%
+  filter(is_goal) %>%
+  inner_join(pulls_pwhl, by = "game_id") %>%
+  filter(scoring_name == pull_team, sec_from_start >= pull_sec) %>%
+  mutate(
+    team_name = scoring_name,
+    pos_group = case_when(
+      player_position %in% c("F", "C", "L", "R", "LW", "RW") ~ "Forward",
+      player_position %in% c("D", "LD", "RD") ~ "Defense"
+    ),
+    d = as.Date(game_date),
+    start_yr = as.integer(format(d, "%Y")) - (as.integer(format(d, "%m")) < 7),
+    season = paste0(start_yr, "-", substr(start_yr + 1, 3, 4))
+  )
+
+pos_bar_pwhl <- pull_goals_pwhl %>%
+  filter(!is.na(pos_group)) %>%
+  count(season, pos_group) %>%
+  complete(season, pos_group = pos_levels, fill = list(n = 0)) %>%
+  mutate(pos_group = factor(pos_group, levels = pos_levels))
+
+team_bar_pwhl <- pull_goals_pwhl %>%
+  count(season, team_name)
+```
+
+```{r plotly-helpers, include=FALSE}
+# Shared look: left-aligned bold title + grey subtitle, transparent background,
+# fixed height, full available width.
+CHART_HEIGHT <- 560
+
+finish <- function(p, title, subtitle) {
+  p <- p %>%
+    layout(
+      title = list(
+        text = paste0("<b>", title, "</b><br><sup style='color:#777'>", subtitle, "</sup>"),
+        x = 0.01, xanchor = "left"
+      ),
+      font = list(family = "-apple-system, 'Helvetica Neue', Arial, sans-serif",
+                  size = 14, color = "#1b1b1b"),
+      paper_bgcolor = "rgba(0,0,0,0)",
+      plot_bgcolor  = "rgba(0,0,0,0)",
+      margin = list(t = 90, r = 20, b = 70, l = 70),
+      autosize = TRUE
+    ) %>%
+    config(displayModeBar = FALSE, responsive = TRUE)
+  p$x$layout$width  <- NULL
+  p$x$layout$height <- NULL
+  p$height <- CHART_HEIGHT
+  p$width  <- NULL
+  p
+}
+
+ax_x <- function(title) list(title = title, showgrid = FALSE, zeroline = FALSE,
+                             fixedrange = TRUE)
+ax_y <- function(title, ...) {
+  modifyList(list(title = title, gridcolor = "#e6e6e6", zeroline = FALSE,
+                  fixedrange = TRUE, rangemode = "tozero"), list(...))
+}
+
+# Wrap a chart so it spans the page and fades in on scroll
+chart <- function(p) tags$div(class = "chart reveal", p)
+```
+
+```{r plotly-charts, include=FALSE}
+# ---- 1. NHL: comeback success by goal deficit ------------------------
+deficit_plot_nhl <- deficit_results_nhl %>%
+  complete(score_deficit = 1:5,
+           fill = list(attempts = 0L, wins = 0L, ties = 0L, losses = 0L,
+                       success_rate = 0)) %>%
+  mutate(deficit = as.character(score_deficit),
+         label   = paste0(round(success_rate, 1), "% (n=", wins, ")"))
+
+p_deficit_nhl <- plot_ly(
+  deficit_plot_nhl, x = ~deficit, y = ~success_rate, type = "bar",
+  marker = list(color = "#5b8db8"),
+  text = ~label, textposition = "outside", cliponaxis = FALSE,
+  hovertemplate = "%{x} goal(s) behind<br>%{text}<extra></extra>"
+) %>%
+  layout(
+    xaxis = c(ax_x("Goals behind when the goalie was pulled"),
+              list(type = "category", categoryorder = "array",
+                   categoryarray = as.character(1:5))),
+    yaxis = ax_y("Win rate (%)",
+                 range = c(0, max(deficit_plot_nhl$success_rate) * 1.25))
+  ) %>%
+  finish("Comeback Success by Goal Deficit",
+         "Win rate according to the score deficit at the time of the pull (NHL)")
+
+# ---- 2. NHL: pulls by time remaining ----------------------------------
+ann_timing <- lapply(seq_len(nrow(rates_nhl)), function(i) {
+  list(x = as.character(rates_nhl$minute_label[i]), y = rates_nhl$total[i],
+       text = paste0(round(100 * rates_nhl$rate[i], 1), "%"),
+       showarrow = FALSE, yanchor = "bottom", yshift = 4,
+       font = list(size = 14))
+})
+
+timing_trace <- function(p, grp, col) {
+  d <- timing_counts_nhl %>% filter(success == grp)
+  add_bars(p, data = d, x = ~minute_label, y = ~n, name = grp,
+           marker = list(color = col, line = list(color = "white", width = 1.5)),
+           text = ~ifelse(n > 0, n, ""), textposition = "inside",
+           insidetextanchor = "middle",
+           textfont = list(color = "white", size = 14))
+}
+
+p_timing_nhl <- plot_ly() %>%
+  timing_trace("Success (Win)", "#4e9c91") %>%
+  timing_trace("No success (Loss)", "#c0c0c0") %>%
+  layout(
+    barmode = "stack",
+    annotations = ann_timing,
+    xaxis = ax_x("Minutes remaining when the goalie was pulled"),
+    yaxis = ax_y("Number of candidate pulls",
+                 range = c(0, max(rates_nhl$total) * 1.15)),
+    legend = list(title = list(text = "Game result"),
+                  orientation = "h", y = -0.25)
+  ) %>%
+  finish("NHL Goalie Pulls by Time Remaining",
+         paste0("Successful vs. unsuccessful pulls; n = ", nrow(pull_timing_nhl)))
+
+# ---- 3 & 4. Position of scorers (NHL, PWHL) ---------------------------
+pos_plot <- function(d, title, subtitle) {
+  plot_ly(
+    d, x = ~season_label, y = ~n, color = ~pos_group, colors = pos_cols,
+    type = "bar",
+    text = ~ifelse(n > 0, paste0("<b>", n, "</b>"), ""),
+    textposition = "inside", insidetextanchor = "middle",
+    textfont = list(color = "white", size = 14)
+  ) %>%
+    layout(
+      barmode = "stack",
+      xaxis = ax_x("Season"),
+      yaxis = ax_y("Goals after pull"),
+      legend = list(title = list(text = "Position"))
+    ) %>%
+    finish(title, subtitle)
+}
+
+p_pos_nhl <- pos_plot(pos_bar_nhl,
+                      "Who scores after pulling their goalie? (NHL)",
+                      "Goals by the trailing team after a pull in the last 5 minutes")
+
+p_pos_pwhl <- pos_plot(pos_bar_pwhl %>% mutate(season_label = season),
+                       "Who scores after pulling their goalie? (PWHL)",
+                       "Goals by the trailing team after a pull in the last 5 minutes")
+
+# ---- 5. NHL: goals by team, grouped by division ---------------------------
+div_cols <- c(Atlantic = "#5b8db8", Metropolitan = "#4e9c91",
+              Central = "#c8873a", Pacific = "#8a6bab")
+season_levels_nhl <- sort(unique(team_bar_nhl$season_label))
+
+panels_nhl <- lapply(seq_along(season_levels_nhl), function(k) {
+  ds <- team_bar_nhl %>%
+    filter(season_label == season_levels_nhl[k]) %>%
+    arrange(division, tri)
+  p <- plot_ly()
+  seen <- character()
+  for (i in seq_len(nrow(ds))) {
+    dv <- ds$division[i]
+    p <- add_bars(
+      p, x = dv, y = ds$n[i], name = dv, legendgroup = dv,
+      showlegend = (k == 1 && !(dv %in% seen)),
+      marker = list(color = div_cols[[dv]], line = list(color = "white", width = 1)),
+      text = ds$tri[i], textposition = "inside", insidetextanchor = "middle",
+      textfont = list(color = "white", size = 10),
+      hovertemplate = paste0(ds$tri[i], ": ", ds$n[i], " goals<extra></extra>")
+    )
+    seen <- c(seen, dv)
+  }
+  layout(p, xaxis = list(title = season_levels_nhl[k], showgrid = FALSE,
+                         fixedrange = TRUE))
+})
+
+p_team_nhl <- subplot(panels_nhl, nrows = 1, shareY = TRUE, titleX = TRUE,
+                      margin = 0.015) %>%
+  layout(
+    barmode = "stack",
+    yaxis = ax_y("Goals"),
+    legend = list(title = list(text = "Divisions"))
+  ) %>%
+  finish("Which teams score after pulling their goalie? (NHL)",
+         "Goals by the trailing team after a pull in the last 5 minutes")
+
+# ---- 6. PWHL: goals by team ---------------------------------------------------
+okabe_ito   <- unname(palette.colors(8, palette = "Okabe-Ito"))
+pwhl_levels <- sort(unique(team_bar_pwhl$team_name))
+pwhl_cols   <- setNames(okabe_ito[seq_along(pwhl_levels)], pwhl_levels)
+
+p_team_pwhl <- plot_ly(
+  team_bar_pwhl, x = ~season, y = ~n, color = ~team_name, colors = pwhl_cols,
+  type = "bar"
+) %>%
+  layout(
+    barmode = "group",
+    xaxis = ax_x("Season"),
+    yaxis = ax_y("Goals"),
+    legend = list(title = list(text = "Team"))
+  ) %>%
+  finish("Which PWHL teams score after pulling their goalie?",
+         "Goals by the trailing team after a pull in the last 5 minutes")
+```
+
+```{css}
+body {
+  margin: 0; color: #1b1b1b; background: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px; line-height: 1.65;
+}
+#progress { position: fixed; top: 0; left: 0; height: 4px; width: 0;
+            background: #4e9c91; z-index: 100; }
+
+/* title */
+#header { padding: 10vh 4vw 3vh; }
+#header h1.title { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.1;
+                   margin: 0; max-width: 1100px; letter-spacing: -0.02em; }
+
+/* standard text column */
+.text { max-width: 720px; margin: 0 auto; padding: 1.5rem 1.25rem; }
+.text h2 { font-size: 1.9rem; line-height: 1.2; margin: 2rem 0 .5rem; }
+
+/* charts use the whole width */
+.chart { width: 100%; box-sizing: border-box; padding: 0 2vw; margin: 1rem 0 0; }
+.chart .html-widget { width: 100% !important; }
+
+/* big-number callouts */
+.stat-row { display: flex; gap: 3rem; flex-wrap: wrap; margin: 1.5rem 0; }
+.stat .num { font-size: 3.6rem; font-weight: 700; line-height: 1; color: #4e9c91; }
+.stat .lab { font-family: -apple-system, Helvetica, Arial, sans-serif;
+             font-size: .9rem; color: #6b6b6b; margin-top: .4rem; }
+
+/* fade in as you scroll (only when JS is running) */
+.js .reveal { opacity: 0; transform: translateY(28px);
+              transition: opacity .8s ease, transform .8s ease; }
+.js .reveal.in { opacity: 1; transform: none; }
+```
+
+<div id="progress"></div>
+
+::: {.text .reveal}
+We use data from the National Hockey League (NHL) and the Professional Women's Hockey League (PWHL), from 2024 to 2026 (3 full seasons). We obtain play-by-play information using the `fastRhockey` package to get game-event level data for 320 PWHL games (for 8 teams) and 4,192 NHL games (for 32 teams).
+
+A hockey game is split into three periods, each 20 minutes long. Each team is allowed to have at most six players on the ice at any time: 1 goaltender and 5 skaters. Skaters can be forwards (F) or defenders (D); each team has two defenders and three forwards (two wingers and one center).
+
+Towards the end of the third period, the losing team can pull their goaltender to have an extra skater on the ice. This is high-risk, high-reward: if the team that is winning gains the puck, there is no one to block a potential shot on goal (which could increase the goal differential), but it could also give the losing team more power to attack and potentially even out the score to force an overtime. A goal scored when the net is empty is called an empty-net goal.
+
+In our data, the net is empty if there is a goalie change event in the last 5 minutes of the game and the goalie change event is for the losing team (a winning team would never pull their goalie because of the potential risk). Then, we classify whether the team that pulled their goalie won or lost.
+:::
+
+::: {.text .reveal}
+## Effectiveness of goalie pulls
+:::
+
+```{r chart-timing}
+chart(p_timing_nhl)
+```
+
+::: {.text .reveal}
+We examined whether the timing of a goalie pull was associated with the team's likelihood of winning. In the PWHL, of the 88 recorded goalie pulls, only four resulted in wins for the team that pulled its goaltender, an observed win rate of approximately 4.5%. Teams pulling their goalies with one to two minutes remaining had the highest observed win rate at 9.1%, followed by 7.7% for pulls with three to four minutes remaining. No wins were observed in the other time intervals.
+
+The NHL showed a similar overall outcome. Across 2,633 recorded attempts, teams that pulled their goaltenders won 117 games and lost 2,516, an observed win rate of approximately 4.4%. This is close to the PWHL figure, suggesting that successful outcomes after a goalie pull are uncommon in both leagues.
+:::
+
+```{r chart-deficit}
+chart(p_deficit_nhl)
+```
+
+::: {.text .reveal}
+We also investigated whether the size of the goal deficit was associated with comeback success. In the PWHL, teams trailing by one goal had an observed win rate of 7.1%, compared with 2.8% for teams trailing by two goals. No wins were observed among teams trailing by three or four goals. The small sample sizes at larger deficits limit the conclusions we can draw.
+
+The NHL shows a clearer decline. Teams trailing by one goal won approximately 7.3% of the time, compared with 1.4% for two goals and 0.8% for three goals. No wins were recorded among teams trailing by four or five goals. The likelihood of completing a comeback decreases substantially as the deficit grows.
+:::
+
+::: {.text .reveal}
+## Home and away differences in the NHL
 
 We also examined whether playing at home or away was associated with differences in the outcomes of goalie pulls.
-In the NHL, home teams recorded 64 wins across 1,243 attempts, corresponding to a win rate of approximately 5.1%.
-Away teams recorded 53 wins across 1,390 attempts, corresponding to a win rate of approximately 3.8%.
+
+```{r home-away}
+ha_stat <- function(tm, label) {
+  r <- home_away_nhl %>% filter(team == tm)
+  tags$div(
+    class = "stat",
+    tags$div(class = "num", sprintf("%.1f%%", r$rate)),
+    tags$div(class = "lab",
+             sprintf("%s teams: %s wins in %s pulls", label,
+                     format(r$wins, big.mark = ","),
+                     format(r$pulls, big.mark = ",")))
+  )
+}
+
+tags$div(class = "stat-row",
+         ha_stat("Home", "Home"),
+         ha_stat("Away", "Away"))
+```
 
 Although home teams had a somewhat higher observed win rate, further analysis would be needed to determine whether this difference is statistically meaningful or associated with other factors.
+:::
 
-**Overall Takeaway**
+::: {.text .reveal}
+## Position differences
+:::
 
-The results highlight the high-risk nature of pulling the goalie in both leagues.
-Despite differences in league size and the number of recorded attempts, the overall observed win rates were remarkably similar, at approximately 4.5% in the PWHL and 4.4% in the NHL.
+```{r chart-pos-nhl}
+chart(p_pos_nhl)
+```
 
-In both leagues, teams trailing by one goal were more likely to win than teams facing larger deficits.
-The NHL results also suggest a possible home-ice advantage in successful goalie-pull outcomes, although this requires further investigation.
+```{r chart-pos-pwhl}
+chart(p_pos_pwhl)
+```
+
+::: {.text .reveal}
+Both charts count goals scored by the trailing team after a goalie pull in the last five minutes, split by forwards and defense.
+:::
+
+::: {.text .reveal}
+## Team differences
+:::
+
+```{r chart-team-nhl}
+chart(p_team_nhl)
+```
+
+```{r chart-team-pwhl}
+chart(p_team_pwhl)
+```
+
+::: {.text .reveal}
+## Overall takeaway
+
+The results highlight the high-risk nature of pulling the goalie in both leagues. Despite differences in league size and the number of recorded attempts, the overall observed win rates were remarkably similar, at approximately 4.5% in the PWHL and 4.4% in the NHL.
+
+In both leagues, teams trailing by one goal were more likely to win than teams facing larger deficits. The NHL results also suggest a possible home-ice advantage in successful goalie-pull outcomes, although this requires further investigation.
 
 These findings provide a foundation for examining whether individual teams differ in their goalie-pulling strategies and whether certain teams achieve higher win rates than others.
+:::
+
+```{js}
+document.addEventListener("DOMContentLoaded", function () {
+  document.documentElement.classList.add("js");
+
+  // reading-progress bar
+  var bar = document.getElementById("progress");
+  window.addEventListener("scroll", function () {
+    var h = document.documentElement;
+    bar.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + "%";
+  }, { passive: true });
+
+  // fade each chart / text block in as it scrolls into view
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    });
+  }, { rootMargin: "0px 0px -12% 0px" });
+  document.querySelectorAll(".reveal").forEach(function (el) { io.observe(el); });
+});
+```

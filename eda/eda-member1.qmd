@@ -400,28 +400,30 @@ ggsave("../figures/nhl_minutes.png")
 
 
 
-```{r, eval=FALSE}
-#Don't run this, you will be here for 20 minutes 
+```{r}
 # ---- 1. Player -> position lookup (only for games with a pull) ----
-get_roster <- function(gid) {
-  url <- paste0("https://api-web.nhle.com/v1/gamecenter/", gid, "/play-by-play")
-  out <- tryCatch(fromJSON(url)$rosterSpots, error = function(e) NULL)
-  if (is.null(out)) return(NULL)
-  out %>% transmute(playerId, positionCode)
-}
+# get_roster <- function(gid) {
+#   url <- paste0("https://api-web.nhle.com/v1/gamecenter/", gid, "/play-by-play")
+#   out <- tryCatch(fromJSON(url)$rosterSpots, error = function(e) NULL)
+#   if (is.null(out)) return(NULL)
+#   out %>% transmute(playerId, positionCode)
+# }
+# 
+# positions <- unique(results_5min$game_id) %>%
+#   map(get_roster) %>%
+#   bind_rows() %>%
+#   distinct(playerId, .keep_all = TRUE) %>%
+#   mutate(
+#     pos_group = case_when(
+#       positionCode %in% c("C", "L", "R") ~ "Forward",
+#       positionCode == "D"                ~ "Defense",
+#       positionCode == "G"                ~ "Goalie",
+#       TRUE                               ~ NA_character_
+#     )
+#   )
+# write.csv(positions, "../data/processed/nhl_roster.csv", row.names = FALSE)
 
-positions <- unique(results_5min$game_id) %>%
-  map(get_roster) %>%
-  bind_rows() %>%
-  distinct(playerId, .keep_all = TRUE) %>%
-  mutate(
-    pos_group = case_when(
-      positionCode %in% c("C", "L", "R") ~ "Forward",
-      positionCode == "D"                ~ "Defense",
-      positionCode == "G"                ~ "Goalie",
-      TRUE                               ~ NA_character_
-    )
-  )
+positions=read_csv("../data/processed/nhl_roster.csv")
 
 # ---- 2. Goals after each pull, with scorer side + position ----
 goals <- events %>%
@@ -695,13 +697,15 @@ pull_goals %>%
 
 
 ```{r}
-# Graph 1: teams grouped by season
-dodge <- position_dodge2(width = 0.9, preserve = "single")
+# Okabe-Ito colorblind-friendly palette (8 colors, built into base R >= 4.0)
+okabe_ito <- unname(palette.colors(8, palette = "Okabe-Ito"))
 
+# Graph 1: teams grouped by season
 pull_goals %>%
   count(season, team_name) %>%
   ggplot(aes(season, n, fill = team_name)) +
   geom_col(position = position_dodge2(preserve = "single")) +
+  scale_fill_manual(values = okabe_ito) +
   labs(title = "Which PWHL teams score after pulling their goalie?",
        subtitle = "Goals by the trailing team after a pull in the last 5 minutes",
        x = "Season", y = "Goals", fill = "Team") +
