@@ -4,17 +4,7 @@
     "href": "index.html",
     "title": "Project Title",
     "section": "",
-    "text": "The setup\nWe use data from the National Hockey League (NHL) and the Professional Women’s Hockey League (PWHL), from 2024 to 2026 (3 full seasons). We obtain play-by-play information using the fastRhockey package to get game-event level data for 320 PWHL games (for 8 teams) and 4,192 NHL games (for 32 teams).\nA hockey game is split into three periods, each 20 minutes long. Each team is allowed to have at most six players on the ice at any time: 1 goaltender and 5 skaters. Skaters can be forwards (F) or defenders (D); each team has two defenders and three forwards (two wingers and one center).\nTowards the end of the third period, the losing team can pull their goaltender to have an extra skater on the ice. This is high-risk, high-reward: if the team that is winning gains the puck, there is no one to block a potential shot on goal (which could increase the goal differential), but it could also give the losing team more power to attack and potentially even out the score to force an overtime. A goal scored when the net is empty is called an empty-net goal.\nIn our data, the net is empty if there is a goalie change event in the last 5 minutes of the game and the goalie change event is for the losing team (a winning team would never pull their goalie because of the potential risk). Then, we classify whether the team that pulled their goalie won or lost.",
-    "crumbs": [
-      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?</span>"
-    ]
-  },
-  {
-    "objectID": "index.html#comparing-goalie-pulls-in-the-nhl-and-pwhl",
-    "href": "index.html#comparing-goalie-pulls-in-the-nhl-and-pwhl",
-    "title": "Project Title",
-    "section": "Comparing goalie pulls in the NHL and PWHL",
-    "text": "Comparing goalie pulls in the NHL and PWHL",
+    "text": "Effectiveness of goalie pulls",
     "crumbs": [
       "<span class='chapter-number'>1</span>  <span class='chapter-title'>Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?</span>"
     ]
@@ -30,11 +20,21 @@
     ]
   },
   {
-    "objectID": "index.html#who-scores-and-which-teams",
-    "href": "index.html#who-scores-and-which-teams",
+    "objectID": "index.html#position-differences",
+    "href": "index.html#position-differences",
     "title": "Project Title",
-    "section": "Who scores, and which teams?",
-    "text": "Who scores, and which teams?",
+    "section": "Position differences",
+    "text": "Position differences",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#team-differences",
+    "href": "index.html#team-differences",
+    "title": "Project Title",
+    "section": "Team differences",
+    "text": "Team differences",
     "crumbs": [
       "<span class='chapter-number'>1</span>  <span class='chapter-title'>Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?</span>"
     ]
