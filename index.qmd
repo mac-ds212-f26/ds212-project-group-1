@@ -21,24 +21,9 @@ Then, we classify if the team that pulled their goalie won or lost.
 
 ### Comparing Goalie Pulls in the NHL and PWHL
 
-**Distribution and Timing of Goalie Pulls**
-
-To understand how teams approach goalie pulls, we first examined their distribution across periods.
-In the PWHL, 112 of 135 candidate goalie pull events occurred during the third period, representing approximately 83% of all recorded candidate events.
-Only 9 events occurred in the first period, 13 in the second period, and one in overtime.
-This concentration suggests that goalie pulling activity is strongly associated with the later stages of a game.
-
-We then examined the timing of qualifying goalie pulls within the final five minutes of periods 1-4, using a high confidence sample of trailing teams in six-skater situations.
-The PWHL results show that goalie pulls are most frequent between one and two minutes remaining, accounting for 33 of the 88 recorded attempts.
-This suggests that teams tend to concentrate their goalie pulling decisions toward the end of a period.
-
-The NHL data show a similar concentration of goalie pulling activity toward the end of games.
-When examining the distribution of pulls across the final five minutes, we observed that teams frequently remove their goaltenders during the later minutes of the period.
-This allows us to examine whether the timing of goalie pulls is associated with different game outcomes in both leagues.
-
 **Effectiveness of Goalie Pulls**
 
-We next examined whether the timing of a goalie pull was associated with the team's likelihood of winning.
+We examined whether the timing of a goalie pull was associated with the team's likelihood of winning.
 
 In the PWHL, of the 88 recorded goalie pulls, only four resulted in wins for the team that pulled its goaltender, corresponding to an overall observed win rate of approximately 4.5%.
 When examining win rates by timing, teams pulling their goalies with one to two minutes remaining had the highest observed win rate at 9.1%, followed by 7.7% for pulls occurring with three to four minutes remaining.

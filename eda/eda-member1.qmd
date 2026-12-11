@@ -269,18 +269,28 @@ deficit_results
 ```{r, height=10}
 ggplot(deficit_results,
        aes(x = factor(score_deficit), y = success_rate)) +
-  geom_col(fill = "steelblue", width = 0.65) +
+  geom_col(fill = "#5b8db8", width = 0.65) +
   geom_text(
-    aes(label = paste0(round(success_rate, 1), "%")),
-    vjust = -0.5
+  aes(label = paste0(round(success_rate, 1), "% (n=", wins, ")")),
+  vjust = -0.5, size = 3.5
   ) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  # Show 1 through 5, even if a deficit has no pulls
+  scale_x_discrete(limits = as.character(1:5)) +
+  scale_y_continuous(breaks = scales::breaks_pretty(n = 4),
+                     expand = expansion(mult = c(0, 0.15))) +
   labs(
     title = "Comeback Success by Goal Deficit",
-    x = "Goals behind when goalie was pulled",
-    y = "Win (%)"
+    subtitle = "Win rate according to the score deficit at the time of the pull",
+    x = "Goals behind when the goalie was pulled",
+    y = "Win rate (%)"
   ) +
-  theme_minimal()
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 18),
+    plot.subtitle = element_text(color = "grey45"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
 ```
 
 ```{r}
@@ -340,18 +350,49 @@ pull_summary <- pull_timing %>%
 
 pull_summary
 
+# Controls stacking and legend order (Success ends up on the bottom)
+pull_timing <- pull_timing %>%
+  mutate(success = factor(success,
+                          levels = c("No success (Loss)", "Success (Win)")))
+
+# Total pulls and success rate for each minute bin
+rates <- pull_timing %>%
+  group_by(minute_label) %>%
+  summarise(total = n(),
+            rate = mean(success == "Success (Win)"),
+            .groups = "drop")
+
 ggplot(pull_timing, aes(x = minute_label, fill = success)) +
-  geom_bar(color = "white") +
-  scale_fill_manual(values = c("Success (Win)" = "#2a9d8f",
-                               "No success (Loss)" = "#c0c0c0")) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
+  geom_bar(color = "white", linewidth = 0.8) +
+  # White counts inside each segment
+  geom_text(stat = "count", aes(label = after_stat(count)),
+            position = position_stack(vjust = 0.5),
+            color = "white", size = 4.5) +
+  # Success percentage above each bar
+  geom_text(data = rates,
+            aes(x = minute_label, y = total,
+                label = paste0(round(100 * rate, 1), "%")),
+            inherit.aes = FALSE, vjust = -0.6, size = 4.5) +
+  scale_fill_manual(values = c("No success (Loss)" = "#c0c0c0",
+                               "Success (Win)" = "#4e9c91")) +
+  scale_y_continuous(breaks = scales::breaks_pretty(n = 4),
+                   expand = expansion(mult = c(0, 0.15))) +
   labs(
-    title = "Goalie pulls by time remaining in the 3rd period",
-    x = "Minutes remaining when goalie was pulled",
-    y = "Number of pulls",
-    fill = NULL
+    title = "NHL Goalie Pulls by Time Remaining",
+    subtitle = paste0("Successful vs. unsuccessful pulls; n = ",
+                      nrow(pull_timing)),
+    x = "Minutes remaining when the goalie was pulled",
+    y = "Number of candidate pulls",
+    fill = "Game result"
   ) +
-  theme_minimal()
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 18),
+    plot.subtitle = element_text(color = "grey45"),
+    # Keep only the horizontal gridlines
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
 ```
 
 
@@ -471,6 +512,51 @@ fig
 ```
 
 ```{r}
+# ---- 3. Counts per season / position ----
+pos_levels <- c("Forward", "Defense")
+pos_cols   <- c(Forward = "#1f77b4", Defense = "#ff7f0e")
+
+bar_data <- goals_after_pull %>%
+  distinct(game_id, goal_sortOrder, .keep_all = TRUE) %>%  # count each goal once
+  filter(pos_group %in% pos_levels) %>%
+  count(season, pos_group) %>%
+  complete(season, pos_group = pos_levels, fill = list(n = 0)) %>%
+  mutate(
+    season_label = paste0(season, "-", substr(season + 1, 3, 4)),
+    pos_group    = factor(pos_group, levels = pos_levels)
+  )
+
+# ---- 4. Stacked bar by season ----
+ggplot(bar_data, aes(x = season_label, y = n, fill = pos_group)) +
+  geom_col() +
+  geom_text(
+    aes(label = ifelse(n > 0, n, "")),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    size = 4,
+    fontface = "bold"
+  ) +
+  scale_fill_manual(values = pos_cols) +
+  scale_x_discrete(labels = c("2023-24", "2024-25", "2025-26")) +
+  labs(
+    title = "Who scores after pulling their goalie?",
+      subtitle = "Goals by the trailing team after a pull in the last 5 minutes",
+    x = "Season",
+    y = "Goals after pull",
+    fill = "Position"
+  ) +
+   theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.placement = "outside"
+  )
+```
+
+
+
+```{r}
 # ---- Team id -> abbreviation lookup ----
 teams <- jsonlite::fromJSON("https://api.nhle.com/stats/rest/en/team")$data
 names(teams)   # expect "id", "triCode", "fullName"; adjust below if different
@@ -552,20 +638,67 @@ fig <- fig %>% layout(
 fig
 ```
 
+
 ```{r}
-pwhl = read_csv("/Users/tanisha/Intermed. DS/Project/data/processed_old/BarDown_cleaned_project/pwhl_events_clean.csv")
+# Divisions change over time, so look them up season by season
+season_info <- jsonlite::fromJSON("https://api-web.nhle.com/v1/standings-season")$seasons
+
+get_divisions <- function(s) {
+  end  <- season_info$standingsEnd[season_info$id == s * 10000 + s + 1]
+  date <- min(as.Date(end), Sys.Date())
+  st <- jsonlite::fromJSON(
+    paste0("https://api-web.nhle.com/v1/standings/", date))$standings
+  tibble(season = s, tri = st$teamAbbrev$default, division = st$divisionName)
+}
+
+divisions <- bind_rows(lapply(sort(unique(goals_by_team$season)), get_divisions))
+
+bar_data <- goals_by_team %>%
+  count(season, tri) %>%
+  left_join(divisions, by = c("season", "tri")) %>%
+  mutate(season_label = paste0(season, "-", substr(season + 1, 3, 4)))
+
+# Should print zero rows; anything here didn't match a division
+print(filter(bar_data, is.na(division)))
+
+all_teams <- sort(unique(bar_data$tri))
+team_cols <- setNames(grDevices::hcl.colors(length(all_teams), "Dark 3"), all_teams)
 ```
+
 ```{r}
-# 1. Every (id, name) pairing, each name paired with its own side's id
-names_raw <- bind_rows(
-  pwhl %>% transmute(team_id = home_team_id, team_name = home_team),
-  pwhl %>% transmute(team_id = away_team_id, team_name = away_team)
-) %>%
-  filter(!is.na(team_id), !is.na(team_name)) %>%
-  count(team_id, team_name, name = "rows")
+ggplot(bar_data, aes(x = division, y = n, fill = division, group = tri)) +
+  geom_col(color = "white", width = 0.8) +
+  geom_text(aes(label = tri), position = position_stack(vjust = 0.5),
+            color = "white", size = 2.5) +
+  facet_grid(~ season_label, switch = "x") +
+  scale_fill_manual(values = c("Atlantic" = "#5b8db8", "Metropolitan" = "#4e9c91",
+                               "Central" = "#c8873a", "Pacific" = "#8a6bab")) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
+  labs(
+    title = "Which teams score after pulling their goalie?",
+    subtitle = "Goals by the trailing team after a pull in the last 5 minutes",
+    x = NULL,
+    y = "Goals",
+    fill = "Divisions"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.text.x = element_blank(),
+    strip.placement = "outside"
+  )
+```
 
-names_raw %>% arrange(team_id, desc(rows))   # eyeball the variants
 
+
+
+```{r}
+pwhl = read_csv("../data/raw/pwhl_games_2024_2026.csv")
+```
+
+```{r}
 canon_team <- function(x) {
   case_when(
     str_detect(x, regex("boston",    ignore_case = TRUE)) ~ "Boston Fleet",
@@ -580,23 +713,116 @@ canon_team <- function(x) {
   )
 }
 
-# Each name paired with its own side's id, then canonicalized
-team_map <- bind_rows(
-  pwhl %>% transmute(team_id = home_team_id, raw_name = home_team),
-  pwhl %>% transmute(team_id = away_team_id, raw_name = away_team)
+ev <- pwhl %>%
+  mutate(
+    home_name = canon_team(home_team),
+    away_name = canon_team(away_team)
+  ) %>%
+  arrange(game_id, sec_from_start) %>%
+  mutate(
+    is_goal   = tolower(event) == "goal",
+    home_goal = is_goal & team_id == home_team_id,   # within-row, so no cross-row collision
+    away_goal = is_goal & team_id == away_team_id,
+    scoring_name = case_when(
+      home_goal ~ home_name,
+      away_goal ~ away_name,
+      TRUE      ~ NA_character_
+    )
+  ) %>%
+  group_by(game_id) %>%
+  mutate(
+    # score BEFORE each event
+    home_score = cumsum(coalesce(home_goal, FALSE)) - coalesce(home_goal, FALSE),
+    away_score = cumsum(coalesce(away_goal, FALSE)) - coalesce(away_goal, FALSE)
+  ) %>%
+  ungroup()
+
+late <- ev %>%
+  filter(sec_from_start >= 3300, sec_from_start <= 3600,
+         period_of_game %in% c(3, "3", "3rd"))
+
+pulls <- bind_rows(
+  late %>% filter(skaters_home == 6, home_score < away_score) %>%
+    transmute(game_id, pull_team = home_name, pull_sec = sec_from_start),
+  late %>% filter(skaters_away == 6, away_score < home_score) %>%
+    transmute(game_id, pull_team = away_name, pull_sec = sec_from_start)
 ) %>%
-  filter(!is.na(team_id), !is.na(raw_name)) %>%
-  mutate(team_name = canon_team(raw_name)) %>%
-  distinct(team_id, team_name)
+  group_by(game_id, pull_team) %>%
+  summarise(pull_sec = min(pull_sec), .groups = "drop")
 
-team_map
+pull_goals <- ev %>%
+  filter(is_goal) %>%
+  inner_join(pulls, by = "game_id") %>%
+  filter(scoring_name == pull_team, sec_from_start >= pull_sec) %>%
+  mutate(
+    team_name = scoring_name,
+    pos_group = case_when(
+      player_position %in% c("F", "C", "L", "R", "LW", "RW") ~ "Forward",
+      player_position %in% c("D", "LD", "RD") ~ "Defense"
+    )
+  )
 
-team_map %>% count(team_id) %>% filter(n > 1)   # should be empty
-n_distinct(team_map$team_name) == nrow(team_map) # should be TRUE (no two ids share a name)
-
-goals_by_team <- goals_by_team %>% left_join(team_map, by = "team_id")
+pull_goals <- pull_goals %>%
+  mutate(
+    d = as.Date(game_date),
+    start_yr = as.integer(format(d, "%Y")) - (as.integer(format(d, "%m")) < 7),
+    season = paste0(start_yr, "-", substr(start_yr + 1, 3, 4))
+  )
 ```
 
+
+```{r}
+pull_goals %>%
+  group_by(game_season) %>%
+  summarise(first = min(game_date), last = max(game_date),
+            teams = n_distinct(team_name))
+
+pull_goals %>%
+  filter(team_name == "Seattle Torrent") %>%
+  select(game_id, game_season, game_date, home_team, away_team)
+```
+
+
+```{r}
+# Graph 1: teams grouped by season
+dodge <- position_dodge2(width = 0.9, preserve = "single")
+
+pull_goals %>%
+  count(season, team_name) %>%
+  ggplot(aes(season, n, fill = team_name)) +
+  geom_col(position = position_dodge2(preserve = "single")) +
+  labs(title = "Which PWHL teams score after pulling their goalie?",
+       subtitle = "Goals by the trailing team after a pull in the last 5 minutes",
+       x = "Season", y = "Goals", fill = "Team") +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+```
+
+
+```{r}
+# Graph 2: stacked by position
+pull_goals %>%
+  filter(!is.na(pos_group)) %>%
+  count(season, pos_group) %>%
+  ggplot(aes(season, n, fill = pos_group)) +
+  geom_col() +
+  geom_text(aes(label = n), position = position_stack(vjust = 0.5),
+            color = "white", fontface = "bold") +
+  scale_fill_manual(values = c(Forward = "#1f77b4", Defense = "#ff7f0e")) +
+  labs(title = "Who scores after pulling their goalie?",
+       subtitle = "Goals by the trailing team after a pull in the last 5 minutes",
+       x = "Season", y = "Goals after pull", fill = "Position") +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+```
 
 
 
