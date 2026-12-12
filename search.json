@@ -50,6 +50,16 @@
     ]
   },
   {
+    "objectID": "index.html#browse-the-presentation.",
+    "href": "index.html#browse-the-presentation.",
+    "title": "Project Title",
+    "section": "Browse the Presentation.",
+    "text": "Browse the Presentation.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?</span>"
+    ]
+  },
+  {
     "objectID": "eda/eda-member1.html",
     "href": "eda/eda-member1.html",
     "title": "Tanisha D.",
@@ -278,39 +288,6 @@
     "crumbs": [
       "Appendices",
       "<span class='chapter-number'>B</span>  <span class='chapter-title'>Case Study: Women's Pockets</span>"
-    ]
-  },
-  {
-    "objectID": "wa/wa-member1.html",
-    "href": "wa/wa-member1.html",
-    "title": "Appendix C — Member 1 First Name & Last Name Initial",
-    "section": "",
-    "text": "Work area to try code",
-    "crumbs": [
-      "Appendices",
-      "<span class='chapter-number'>C</span>  <span class='chapter-title'>Member 1 First Name & Last Name Initial</span>"
-    ]
-  },
-  {
-    "objectID": "wa/wa-member2.html",
-    "href": "wa/wa-member2.html",
-    "title": "Appendix D — Member 2 First Name & Last Name Initial",
-    "section": "",
-    "text": "Work area to try code",
-    "crumbs": [
-      "Appendices",
-      "<span class='chapter-number'>D</span>  <span class='chapter-title'>Member 2 First Name & Last Name Initial</span>"
-    ]
-  },
-  {
-    "objectID": "wa/wa-member3.html",
-    "href": "wa/wa-member3.html",
-    "title": "Appendix E — Member 3 First Name & Last Name Initial",
-    "section": "",
-    "text": "Work area to try code",
-    "crumbs": [
-      "Appendices",
-      "<span class='chapter-number'>E</span>  <span class='chapter-title'>Member 3 First Name & Last Name Initial</span>"
     ]
   }
 ]
