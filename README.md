@@ -49,6 +49,13 @@ The project uses the following tools and packages:
 - **R:** Data cleaning, analysis, and visualization.
 - **RStudio:** Development environment for running R scripts.
 - **ggplot2:** Creating static data visualizations.
+- **tidyr:** Data Wrangling.
+- **hms:** Dealing with time data.
+- **readr:** Reading in the data. 
+- **string:** Working with string data. 
+- **scales:** Plotting. 
+- **purrr:** Mapping functions for data wrangling.
+- **jsonlite:** Pasring JSON objects.
 - **Plotly:** Creating interactive visualizations.
 - **dplyr:** Data manipulation and cleaning.
 - **Rhockey package and API calls:** Obtaining NHL and PWHL hockey data.

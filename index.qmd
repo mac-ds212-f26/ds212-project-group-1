@@ -6,6 +6,8 @@ output:
     highlight: null
     self_contained: true
     mathjax: null
+resources:
+  - Presentation.pdf
 ---
 
 ```{r setup, include=FALSE}
@@ -696,6 +698,56 @@ In both leagues, teams trailing by one goal were more likely to win than teams f
 
 These findings provide a foundation for examining whether individual teams differ in their goalie-pulling strategies and whether certain teams achieve higher win rates than others.
 :::
+
+::: {.text .reveal}
+## Browse the Presentation.
+:::
+
+```{r pdf-viewer}
+stopifnot(file.copy("../Project/appx/Presentation.pdf",
+                    "Presentation.pdf", overwrite = TRUE))
+
+tags$iframe(
+  src = "Presentation.pdf",
+  `data-external` = "1",
+  title = "PDF viewer",
+  style = "display:block; width:100%; max-width:960px; height:80vh; margin:0 auto 3rem; border:1px solid #ddd;"
+)
+```
+
+```{css}
+.pdf-viewer { max-width: 960px; margin: 0 auto; padding: 0 1.25rem 3rem; }
+.pdf-viewer img { display: block; width: 100%; border: 1px solid #ddd; }
+.pdf-viewer img[hidden] { display: none; }
+.pdf-nav { display: flex; justify-content: center; align-items: center;
+           gap: 1.5rem; margin-top: 1rem; }
+.pdf-nav button { font: inherit; padding: .3rem 1.2rem; cursor: pointer;
+                  background: #fff; border: 1px solid #4e9c91; border-radius: 4px; }
+.pdf-nav button:disabled { opacity: .35; cursor: default; }
+```
+
+```{js}
+document.querySelectorAll(".pdf-viewer").forEach(function (v) {
+  var pages = v.querySelectorAll("img");
+  var buttons = v.querySelectorAll("button");
+  var current = 0;
+  function show(i) {
+    current = Math.max(0, Math.min(i, pages.length - 1));
+    pages.forEach(function (p, k) { p.hidden = k !== current; });
+    v.querySelector(".pdf-count").textContent = (current + 1) + " / " + pages.length;
+    buttons[0].disabled = current === 0;
+    buttons[1].disabled = current === pages.length - 1;
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { show(current + Number(b.dataset.step)); });
+  });
+  v.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowLeft") show(current - 1);
+    if (e.key === "ArrowRight") show(current + 1);
+  });
+  show(0);
+});
+```
 
 ```{js}
 document.addEventListener("DOMContentLoaded", function () {
