@@ -32,7 +32,16 @@ The period comparison uses **all candidate events** so that shootout-period reco
 ## 1. Load packages and data
 
 ```{r}
-library(tidyverse)
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(readr)
+library(hms)
+library(stringr)
+library(scales)
+library(plotly)
+library(purrr)
+library(jsonlite)
 library(patchwork)
 library(scales)
 
