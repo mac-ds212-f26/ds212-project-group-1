@@ -940,9 +940,6 @@ body {
 .js .reveal.in { opacity: 1; transform: none; }
 ```
 
-::: {#progress}
-:::
-
 ::: {.text .reveal}
 We use data from the National Hockey League (NHL) and the Professional Women's Hockey League (PWHL), from 2024 to 2026 (3 full seasons).
 We obtain play-by-play information using the `fastRhockey` package to get game-event level data for 320 PWHL games (for 8 teams) and 4,192 NHL games (for 32 teams).
@@ -958,6 +955,8 @@ A goal scored when the net is empty is called an empty-net goal.
 In our data, the net is empty if there is a goalie change event in the last 5 minutes of the game and the goalie change event is for the losing team (a winning team would never pull their goalie because of the potential risk).
 Then, we classify whether the team that pulled their goalie won or lost.
 :::
+
+{{< video figures/empty_net_goal.mp4 >}}
 
 ::: {.text .reveal}
 ## Effectiveness of goalie pulls
@@ -1058,10 +1057,15 @@ chart(p_team_pwhl)
 
 ## The Impact of Goalie Pulls on Shot Quality
 
-
-Another interesting aspect to investigate was how shot quality affected team performance when the goalie was pulled (the net was empty). Intuitively, removing the goalie might seem to increase a team's chances of scoring. However, our findings suggest otherwise. During standard play, 42.5% of shots were classified as quality shots, compared to only 39.4% when the goalie was pulled. This represents a 3.1 percentage-point decrease in shot quality.
-One possible explanation is that teams experience increased pressure as time runs out, particularly when they are trailing. This urgency may cause players to prioritize taking more shots rather than creating better scoring opportunities. Consequently, even though removing the goalie creates an additional attacking player, it does not necessarily lead to higher-quality scoring opportunities. This could help explain why comeback rates among trailing teams remain relatively low despite the offensive advantage created by pulling the goalie.
-
+Another interesting aspect to investigate was how shot quality affected team performance when the goalie was pulled (the net was empty).
+Intuitively, removing the goalie might seem to increase a team's chances of scoring.
+However, our findings suggest otherwise.
+During standard play, 42.5% of shots were classified as quality shots, compared to only 39.4% when the goalie was pulled.
+This represents a 3.1 percentage-point decrease in shot quality.
+One possible explanation is that teams experience increased pressure as time runs out, particularly when they are trailing.
+This urgency may cause players to prioritize taking more shots rather than creating better scoring opportunities.
+Consequently, even though removing the goalie creates an additional attacking player, it does not necessarily lead to higher-quality scoring opportunities.
+This could help explain why comeback rates among trailing teams remain relatively low despite the offensive advantage created by pulling the goalie.
 
 ```{r}
 # ---- PWHL: Shot quality distribution by goalie pull -----------------
@@ -1178,7 +1182,6 @@ chart_quality_pwhl <- ggplotly(
 
 chart_quality_pwhl
 ```
-
 
 ::: {.text .reveal}
 ## Overall takeaway
