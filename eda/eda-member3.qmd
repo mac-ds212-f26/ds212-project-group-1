@@ -141,8 +141,105 @@ ggplot(quality_distribution, aes(x = situation, y = pct, fill = is_quality)) +
 
 **“Does pulling the goalie  generate higher-quality scoring chances compared to standard  play, and how does shot quality relate to empty-net situations?”
 
-
-
 >
 During the standard play 42.5% of all recorded shots(6675 out of 15706)were classified as Quality chances.In contrast, during goalie-pulled situations(6v5/5v6) the proportion of Quality Chances dropped to 39.4%(298 out of 757)with the vast majority -60.6%(459shots) failing into the Non_Quality Category.This represents a 3.1 percentage point decrease in shot quality when skating with an extra attacker.This can be attributed to the dynamics and psychological pressures during the final minutes of the game.When defending a lead against an empty net, the other team plays purely to protect their goal. All of their skaters pack tightly around the front of the net to block passes, stop open shots, and fight for loose pucks. Because the defending team does not care about attacking, they focus entirely on crowding the middle of the ice. This traps the attacking team on the outside and makes it almost impossible to get close, easy scoring chances. At the same time, the attacking team is under intense clock pressure in the final minutes. Because time is running out, they rush and focus on shot quantity over quality, tossing pucks at the net from anywhere. In our data, high-quality chances are critical—with about 98% of recorded goals coming from quality looks—so relying on low-percentage, rushed shots rarely works. This directly explains why comebacks for teams trailing by multiple goals are so rare.
+
+
+### Overtime Goalie Changes Across PWHL Seasons
+
+To examine whether teams ever risk pulling their goaltender during overtime play, we analyzed the frequency of `goalie_change` events occurring after regulation (`period_of_game > "3"`). 
+```{r}
+library(tidyverse)
+library(plotly)
+
+# 1. Filter overtime goalie changes and count by year
+
+overtime_goalie_data <- pwl_games |>
+  filter(
+    period_of_game >"3",
+    event == "goalie_change",
+    !is.na(game_date)
+  ) |>
+  mutate(
+    game_date = as.Date(game_date),
+    year = as.integer(format(game_date, "%Y"))
+  ) |>
+  count(year, name = "goalie_pulls")
+
+# 2. Create a complete list of years
+# This ensures years with zero events are also represented
+
+year_data <- tibble(
+  year = seq(
+    min(overtime_goalie_data$year),
+    max(overtime_goalie_data$year)
+  )
+) |>
+  left_join(overtime_goalie_data, by = "year") |>
+  mutate(
+    goalie_pulls = replace_na(goalie_pulls, 0)
+  )
+
+# 3. Create interactive Plotly bar chart
+
+overtime_plot <- plot_ly(
+  data = year_data,
+  x = ~year,
+  y = ~goalie_pulls,
+  type = "bar",
+  marker = list(
+    color = "steelblue"
+  ),
+  hovertemplate = paste(
+    "Year: %{x}",
+    "<br>Overtime goalie changes: %{y}",
+    "<extra></extra>"
+  )
+) |>
+  layout(
+    title = list(
+      text = "Overtime Goalie Changes Over the Years",
+      x = 0.05
+    ),
+    xaxis = list(
+      title = "Year",
+      tickmode = "linear",
+      dtick = 1
+    ),
+    yaxis = list(
+      title = "Number of Goalie Changes",
+      rangemode = "tozero"
+    ),
+    sliders = list(
+      list(
+        active = 0,
+        currentvalue = list(
+          prefix = "Selected Year: "
+        ),
+        steps = lapply(
+          seq_len(nrow(year_data)),
+          function(i) {
+            list(
+              method = "update",
+              args = list(
+                list(
+                  x = list(year_data$year[i]),
+                  y = list(year_data$goalie_pulls[i])
+                )
+              ),
+              label = as.character(year_data$year[i])
+            )
+          }
+        )
+      )
+    )
+  )
+
+overtime_plot
+```
+
+
+ **Rarity of Tactical Goalie Pulls in Overtime:**
+In professional hockey (including the PWHL and NHL), teams virtually never intentionally pull their goaltender for an extra skater in overtime. if a team pulls their goalie in regular-season overtime and concedes an empty-net goal, they forfeit the loser point they earned by reaching overtime. Furthermore, 3-on-3 overtime provides open-ice transition chances where skating without a netminder carries extreme risk.
+
 
