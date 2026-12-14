@@ -1012,6 +1012,74 @@ chart(p_team_nhl)
 chart(p_team_pwhl)
 ```
 
+##
+The Impact of Goalie Pulls on Shot Quality
+Another interesting aspect to investigate was how shot quality affected team performance when the goalie was pulled (the net was empty). Intuitively, removing the goalie might seem to increase a team's chances of scoring. However, our findings suggest otherwise. During standard play, 42.5% of shots were classified as quality shots, compared to only 39.4% when the goalie was pulled. This represents a 3.1 percentage-point decrease in shot quality.
+One possible explanation is that teams experience increased pressure as time runs out, particularly when they are trailing. This urgency may cause players to prioritize taking more shots rather than creating better scoring opportunities. Consequently, even though removing the goalie creates an additional attacking player, it does not necessarily lead to higher-quality scoring opportunities. This could help explain why comeback rates among trailing teams remain relatively low despite the offensive advantage created by pulling the goalie.
+```{r}
+#| echo: false
+library(tidyverse)
+
+
+# 1. Clean and Categorize Shots by Goalie Pull (Strength State)
+
+shot_quality_goalie_pull <- pwhl_raw |>
+  filter(
+    !is.na(shot_quality),
+    strength_state %in% c("5v5", "6v5", "5v6")
+  ) |>
+  mutate(
+    situation = case_when(
+      strength_state %in% c("6v5", "5v6") ~ "Goalie Pulled ",
+      strength_state == "5v5"             ~ "Standard Play "
+    ),
+    is_quality = if_else(str_starts(shot_quality, "Quality"), "Quality Chance", "Non-Quality Chance"),
+    is_goal = if_else(str_detect(shot_quality, "goal") | goal == 1, 1, 0)
+  )
+
+
+quality_distribution <- shot_quality_goalie_pull |>
+  group_by(situation, is_quality) |>
+  summarise(n = n(), .groups = "drop_last") |>
+  mutate(
+    pct = round(n / sum(n) * 100, 1)
+  ) |>
+  ungroup()
+
+
+ggplot(quality_distribution, aes(x = situation, y = pct, fill = is_quality)) +
+  geom_col(position = "fill", width = 0.55) +
+  geom_text(
+    aes(label = paste0(pct, "%\n(", n, ")")),
+    position = position_fill(vjust = 0.5),
+    size = 4.2,
+    fontface = "bold",
+    color = "white"
+  ) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_fill_manual(values = c("Non-Quality Chance" = "#264653", "Quality Chance" = "#E76F51")) +
+  labs(
+    title = "Shot Quality Distribution: Normal Play vs. Goalie Pulled",
+    subtitle = "Does pulling the goalie (6v5) produce a higher proportion of Quality scoring chances?",
+    x = NULL,
+    y = "Proportion of Total Shots",
+    fill = "Shot Type",
+    caption = "Source: PWHL Play-by-Play Data (2024–2026)"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, colour = "#264653"),
+    plot.subtitle = element_text(colour = "gray40", margin = margin(b = 12)),
+    plot.caption = element_text(hjust = 0),
+    legend.position = "top",
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+
+
+```
+
 ::: {.text .reveal}
 ## Overall takeaway
 
