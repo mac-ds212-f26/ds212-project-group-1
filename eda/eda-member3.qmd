@@ -5,97 +5,76 @@ title: "Mary Agou"
 Your exploratory data analysis of the team datasets go here.
 
 
-
-```{r}
-library(tidyr)
-library(ggplot2)
-library(dplyr)
-library(knitr)
-library(rmarkdown)
-library(readr)
-library(forcats)
+```{r load-data, message=FALSE, warning=FALSE}
+nhl_games <- read_csv("../data/raw/nhl_games_2024_2026.csv")
+pwl_games <- read_csv("../data/raw/pwhl_games_2024_2026.csv")
 ```
 
-```{r}
-nhl_games<-read_csv("../data/raw/nhl_games_2024_2026.csv")
-pwl_games<-read_csv("../data/raw/pwhl_games_2024_2026.csv")
-```
-
-
-
-```{r}
-pwl_games |>
-  filter(!is.na(goal), !is.na(shot_quality)) |>
+```{r plot-shot-quality, fig.width=8.5, fig.height=5}
+shot_quality_summary <- pwl_games |>
+  filter(!is.na(shot_quality), !is.na(goal)) |>
   group_by(shot_quality) |>
-  summarise(goals = sum(goal == 1)) |>
-  ggplot(aes(y = goals, x = fct_reorder(shot_quality, goals))) +
-  geom_point(
-    size = 6,
-    colour = "#E76F51"
+  summarise(
+    total_shots = n(),
+    goals = sum(goal == 1),
+    conversion_rate = round(goals / total_shots * 100, 1),
+    .groups = "drop"
+  )
+
+ggplot(shot_quality_summary, aes(x = conversion_rate, y = fct_reorder(shot_quality, conversion_rate))) +
+  geom_col(fill = "#E76F51", width = 0.58, alpha = 0.95) +
+  geom_text(
+    aes(label = paste0(conversion_rate, "% (", goals, " / ", comma(total_shots), ")")),
+    hjust = -0.08,
+    size = 3.8,
+    fontface = "bold",
+    color = "#264653"
   ) +
-  coord_flip() +
+  scale_x_continuous(
+    expand = expansion(mult = c(0, 0.28)),
+    labels = function(x) paste0(x, "%")
+  ) +
   labs(
-    title = "Goals by Shot Quality",
-    subtitle = "Which shot qualities produce the most goals?",
-    x = "Shot Quality",
-    y = "Number of Goals",
+    title = "PWHL Shot Conversion Rate by Shot Quality",
+    subtitle = "Percentage of recorded shots that result in a goal (goals / total shots)",
+    x = "Conversion Rate (%)",
+    y = "Shot Quality Rating",
     caption = "Source: PWHL games, 2024–2026"
   ) +
-  theme_minimal(base_size = 13) +
-  theme(
-    plot.title = element_text(
-      size = 18, face = "bold", colour = "#264653"
-    ),
-    plot.subtitle = element_text(colour = "gray40"),
-    axis.title = element_text(face = "bold"),
-    panel.grid.minor = element_blank(),
-    panel.grid.major.y = element_blank(),
-    plot.title.position = "plot"
-  )
+  theme_clean_pwhl()
 ```
 
-```{r}
-#renamed the goal to be numeric instead of logical
-pwl_games<-pwl_games|>
-  mutate(goal=as.numeric(goal))
-
-pwl_games|>
-    filter(!is.na(goal))|>
-  filter(!is.na(shot_quality))|>
-count(goal,shot_quality)|>
-  ggplot(aes(shot_quality,y=n,colour = goal))+
-  geom_point(size = 5)+
-  coord_flip()
-```
-
-
-```{r}
+```{r plot-top-scorers, fig.width=8.5, fig.height=6.5}
 pwl_games |>
-  filter(!is.na(goal)) |>
-  group_by(player_name_first, player_name_last) |>
-  summarise(goals = sum(goal), .groups = "drop") |>
+  filter(goal == 1) |>
   mutate(player = paste(player_name_first, player_name_last)) |>
-  slice_max(goals, n = 20) |>
+  filter(!is.na(player_name_last), player != "NA NA") |>
+  group_by(player) |>
+  summarise(goals = sum(goal), .groups = "drop") |>
+  slice_max(goals, n = 15, with_ties = FALSE) |>
   ggplot(aes(x = goals, y = fct_reorder(player, goals))) +
-  geom_col(fill = "#2A9D8F", width = 0.7) +
-  geom_text(aes(label = goals), hjust = -0.4, size = 3.5) +
+  geom_col(fill = "#2A9D8F", width = 0.65, alpha = 0.95) +
+  geom_text(
+    aes(label = goals),
+    hjust = -0.35,
+    size = 3.8,
+    fontface = "bold",
+    color = "#1D3557"
+  ) +
+  scale_x_continuous(
+    expand = expansion(mult = c(0, 0.12)),
+    breaks = breaks_pretty()
+  ) +
   labs(
-    title = "Top 20 Goal Scorers",
-    subtitle = "Players with the most goals in the PWHL dataset",
+    title = "Top 15 PWHL Goal Scorers",
+    subtitle = "Total goals scored across regular season and playoff games (2024–2026)",
     x = "Total Goals",
     y = NULL,
-    caption = "Source: PWHL game data"
+    caption = "Source: PWHL Play-by-Play Data"
   ) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +
-  theme_minimal(base_size = 12) +
-  theme(
-    plot.title = element_text(face = "bold", size = 16),
-    plot.subtitle = element_text(color = "gray40"),
-    panel.grid.major.y = element_blank(),
-    panel.grid.minor = element_blank()
-  )
+  theme_clean_pwhl()
 ```
-
+```
 
 
 
