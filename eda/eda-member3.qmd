@@ -6,6 +6,7 @@ Your exploratory data analysis of the team datasets go here.
 
 
 ```{r load-data, message=FALSE, warning=FALSE}
+library(tidyverse)
 nhl_games <- read_csv("../data/raw/nhl_games_2024_2026.csv")
 pwl_games <- read_csv("../data/raw/pwhl_games_2024_2026.csv")
 ```
@@ -74,6 +75,7 @@ pwl_games |>
   ) +
   theme_clean_pwhl()
 ```
+
 ```{r}
 
 library(tidyverse)
