@@ -74,7 +74,75 @@ pwl_games |>
   ) +
   theme_clean_pwhl()
 ```
+```{r}
+
+library(tidyverse)
+
+
+# 1. Clean and Categorize Shots by Goalie Pull (Strength State)
+
+shot_quality_goalie_pull <- pwl_games |>
+  filter(
+    !is.na(shot_quality),
+    strength_state %in% c("5v5", "6v5", "5v6")
+  ) |>
+  mutate(
+    situation = case_when(
+      strength_state %in% c("6v5", "5v6") ~ "Goalie Pulled ",
+      strength_state == "5v5"             ~ "Standard Play "
+    ),
+    is_quality = if_else(str_starts(shot_quality, "Quality"), "Quality Chance", "Non-Quality Chance"),
+    is_goal = if_else(str_detect(shot_quality, "goal") | goal == 1, 1, 0)
+  )
+
+
+quality_distribution <- shot_quality_goalie_pull |>
+  group_by(situation, is_quality) |>
+  summarise(n = n(), .groups = "drop_last") |>
+  mutate(
+    pct = round(n / sum(n) * 100, 1)
+  ) |>
+  ungroup()
+
+
+ggplot(quality_distribution, aes(x = situation, y = pct, fill = is_quality)) +
+  geom_col(position = "fill", width = 0.55) +
+  geom_text(
+    aes(label = paste0(pct, "%\n(", n, ")")),
+    position = position_fill(vjust = 0.5),
+    size = 4.2,
+    fontface = "bold",
+    color = "white"
+  ) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_fill_manual(values = c("Non-Quality Chance" = "#264653", "Quality Chance" = "#E76F51")) +
+  labs(
+    title = "Shot Quality Distribution: Normal Play vs. Goalie Pulled",
+    subtitle = "Does pulling the goalie (6v5) produce a higher proportion of Quality scoring chances?",
+    x = NULL,
+    y = "Proportion of Total Shots",
+    fill = "Shot Type",
+    caption = "Source: PWHL Play-by-Play Data (2024–2026)"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, colour = "#264653"),
+    plot.subtitle = element_text(colour = "gray40", margin = margin(b = 12)),
+    plot.caption = element_text(hjust = 0),
+    legend.position = "top",
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+
+
 ```
 
 
+**“Does pulling the goalie  generate higher-quality scoring chances compared to standard  play, and how does shot quality relate to empty-net situations?”
+
+
+
+>
+During the standard play 42.5% of all recorded shots(6675 out of 15706)were classified as Quality chances.In contrast, during goalie-pulled situations(6v5/5v6) the proportion of Quality Chances dropped to 39.4%(298 out of 757)with the vast majority -60.6%(459shots) failing into the Non_Quality Category.This represents a 3.1 percentage point decrease in shot quality when skating with an extra attacker.This can be attributed to the dynamics and psychological pressures during the final minutes of the game.When defending a lead against an empty net, the other team plays purely to protect their goal. All of their skaters pack tightly around the front of the net to block passes, stop open shots, and fight for loose pucks. Because the defending team does not care about attacking, they focus entirely on crowding the middle of the ice. This traps the attacking team on the outside and makes it almost impossible to get close, easy scoring chances. At the same time, the attacking team is under intense clock pressure in the final minutes. Because time is running out, they rush and focus on shot quantity over quality, tossing pucks at the net from anywhere. In our data, high-quality chances are critical—with about 98% of recorded goals coming from quality looks—so relying on low-percentage, rushed shots rarely works. This directly explains why comebacks for teams trailing by multiple goals are so rare.
 
