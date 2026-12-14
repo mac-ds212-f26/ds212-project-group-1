@@ -700,7 +700,7 @@ library(tidyverse)
 
 # 1. Clean and Categorize Shots by Goalie Pull (Strength State)
 
-shot_quality_goalie_pull <- pwl_games |>
+shot_quality_goalie_pull <- pwhl_raw |>
   filter(
     !is.na(shot_quality),
     strength_state %in% c("5v5", "6v5", "5v6")
