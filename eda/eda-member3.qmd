@@ -6,14 +6,23 @@ Your exploratory data analysis of the team datasets go here.
 
 
 ```{r load-data, message=FALSE, warning=FALSE}
-library(tidyverse)
+library(dplyr)
+library(tidyr)
+library(readr)
+library(hms)
+library(stringr)
+library(scales)
+library(plotly)
+library(ggplot2)
+library(purrr)
+library(jsonlite)
+library(htmltools)
+library(forcats)
 nhl_games <- read_csv("../data/raw/nhl_games_2024_2026.csv")
 pwl_games <- read_csv("../data/raw/pwhl_games_2024_2026.csv")
 ```
 
 ```{r plot-shot-quality, fig.width=8.5, fig.height=5}
-library(tidyverse)
-library(scales)
 
 # 1. Summarize conversion rate by shot quality
 shot_quality_summary <- pwl_games |>
@@ -70,9 +79,6 @@ ggplot(shot_quality_summary, aes(x = conversion_rate, y = fct_reorder(shot_quali
 ```
 
 ```{r plot-top-scorers, fig.width=8.5, fig.height=6.5}
-library(tidyverse)
-library(scales)
-
 pwl_games |>
   filter(goal == 1) |>
   mutate(player = paste(player_name_first, player_name_last)) |>
@@ -124,10 +130,6 @@ pwl_games |>
 ```
 
 ```{r}
-
-library(tidyverse)
-
-
 # 1. Clean and Categorize Shots by Goalie Pull (Strength State)
 
 shot_quality_goalie_pull <- pwl_games |>
@@ -198,8 +200,6 @@ During the standard play 42.5% of all recorded shots(6675 out of 15706)were clas
 
 To examine whether teams ever risk pulling their goaltender during overtime play, we analyzed the frequency of `goalie_change` events occurring after regulation (`period_of_game > "3"`). 
 ```{r}
-library(tidyverse)
-library(plotly)
 
 # 1. Filter overtime goalie changes and count by year
 
