@@ -62,5 +62,4 @@ Make sure both are installed on your machine before proceeding.
 
 The following visualizations provide examples of the outputs you should expect after installing the required packages and setting up the necessary tools to run the project.
 
-![pwhl_postions](figures/pwhl_positons.png)
-
+![PWHL Positions](figures/pwhl_positons.png)
