@@ -1,4 +1,5 @@
-# Project Title
+# ICE HOCKEY
+
 
 ## Project Overview
 
@@ -13,6 +14,7 @@ The project aims to explore patterns in goalie-pulling situations and investigat
 ## Research Question
 
 **Does pulling the goalie increase the probability of a win in overtime?**
+
 
 ## Project Objectives
 
@@ -42,9 +44,7 @@ Make sure both are installed on your machine before proceeding.
 
 4. **Run the code:** Browse the available R scripts and run the files you are interested in exploring.
 
-## Tools and Technologies
 
-The project uses the following tools and packages:
 
 - **R:** Data cleaning, analysis, and visualization.
 - **RStudio:** Development environment for running R scripts.
@@ -59,3 +59,8 @@ The project uses the following tools and packages:
 - **Plotly:** Creating interactive visualizations.
 - **dplyr:** Data manipulation and cleaning.
 - **Rhockey package and API calls:** Obtaining NHL and PWHL hockey data.
+
+The following visualizations provide examples of the outputs you should expect after installing the required packages and setting up the necessary tools to run the project.
+
+![pwhl_postions](figures/pwhl_positons.png)
+
