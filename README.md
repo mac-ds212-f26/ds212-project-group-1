@@ -61,5 +61,4 @@ Make sure both are installed on your machine before proceeding.
 - **Rhockey package and API calls:** Obtaining NHL and PWHL hockey data.
 
 The following visualizations provide examples of the outputs you should expect after installing the required packages and setting up the necessary tools to run the project.
-
-![PWHL Positions](figures/pwhl_positons.png)
+![PWHL Positions](https://github.com/mac-ds212-f26/ds212-project-group-1/blob/main/figures/pwhl_positions.png?raw=true)
