@@ -61,4 +61,15 @@ Make sure both are installed on your machine before proceeding.
 - **Rhockey package and API calls:** Obtaining NHL and PWHL hockey data.
 
 The following visualizations provide examples of the outputs you should expect after installing the required packages and setting up the necessary tools to run the project.
+
+
 ![PWHL Positions](https://github.com/mac-ds212-f26/ds212-project-group-1/blob/main/figures/pwhl_positions.png?raw=true)
+
+
+![Goal_Quality](https://github.com/mac-ds212-f26/ds212-project-group-1/blob/main/figures/goal_by_goal_quality.png.jpeg?raw=true)
+
+
+![PWHL Teams](https://github.com/mac-ds212-f26/ds212-project-group-1/blob/main/figures/pwhl_teams.png?raw=true)
+
+
+![NHL_deficits](https://github.com/mac-ds212-f26/ds212-project-group-1/blob/main/figures/nhl_deficit.png?raw=true)
