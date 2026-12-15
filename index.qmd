@@ -650,7 +650,7 @@ deficit_plot_nhl <- deficit_results_nhl %>%
            fill = list(attempts = 0L, wins = 0L, ties = 0L, losses = 0L,
                        success_rate = 0)) %>%
   mutate(deficit = as.character(score_deficit),
-         label   = paste0(round(success_rate, 1), "% (n=", wins, ")"))
+         label   = paste0(round(success_rate, 1), "% (n=", attempts, ")"))
 
 p_deficit_nhl <- plot_ly(
   deficit_plot_nhl, x = ~deficit, y = ~success_rate, type = "bar",
@@ -750,7 +750,7 @@ panels_nhl <- lapply(seq_along(season_levels_nhl), function(k) {
     seen <- c(seen, dv)
   }
   layout(p, xaxis = list(title = season_levels_nhl[k], showgrid = FALSE,
-                         fixedrange = TRUE))
+                         showticklabels = FALSE, fixedrange = TRUE))
 })
 
 p_team_nhl <- subplot(panels_nhl, nrows = 1, shareY = TRUE, titleX = TRUE,
@@ -761,7 +761,15 @@ p_team_nhl <- subplot(panels_nhl, nrows = 1, shareY = TRUE, titleX = TRUE,
     legend = list(title = list(text = "Divisions"))
   ) %>%
   finish("Which teams score after pulling their goalie? (NHL)",
-         "Goals by the trailing team after a pull in the last 5 minutes")
+         "Goals by the trailing team after a pull in the last 5 minutes") %>%
+  layout(
+    margin = list(b = 100),
+    annotations = list(
+      list(text = "Season", x = 0.5, xref = "paper", xanchor = "center",
+           y = 0, yref = "paper", yanchor = "top", yshift = -45,
+           showarrow = FALSE, font = list(size = 14))
+    )
+  )
 
 # ---- 6. PWHL: goals by team ---------------------------------------------------
 okabe_ito   <- unname(palette.colors(8, palette = "Okabe-Ito"))
@@ -784,126 +792,73 @@ p_team_pwhl <- plot_ly(
 
 # ---- 7. PWHL: comeback success by goal deficit -----------------------
 
-p_deficit_pwhl <- ggplot(
-  deficit_summary_pwhl,
-  aes(
-    x = factor(goals_behind),
-    y = win_rate,
-    text = paste0(
-      "Goals behind: ", goals_behind,
-      "<br>Win rate: ", round(win_rate, 1), "%",
-      "<br>Wins: ", wins,
-      "<br>Losses: ", losses,
-      "<br>Total pulls: ", total
-    )
-  )
-) +
-  geom_col(fill = "#4786B3", width = 0.65) +
-  geom_text(
-    aes(
-      label = if_else(
-        total > 0,
-        paste0(round(win_rate, 1), "% (n=", total, ")"),
-        "No data"
-      )
-    ),
-    vjust = -0.5,
-    size = 3.5
-  ) +
-  scale_y_continuous(
-    limits = c(0, 15),
-    breaks = seq(0, 15, 5),
-    expand = expansion(mult = c(0, 0.12))
-  ) +
-  labs(
-    title = "Comeback Success by Goal Deficit",
-    subtitle = "Win rate according to the score deficit at the time of the pull",
-    x = "Goals behind when the goalie was pulled",
-    y = "Win rate (%)"
-  ) +
-  theme_minimal(base_size = 12) +
-  theme(
-    plot.title = element_text(face = "bold"),
-    plot.subtitle = element_text(color = "grey40"),
-    panel.grid.minor = element_blank(),
-    panel.grid.major.x = element_blank()
+deficit_plot_pwhl <- deficit_summary_pwhl %>%
+  mutate(
+    deficit = as.character(goals_behind),
+    y       = coalesce(win_rate, 0),
+    label   = if_else(total > 0,
+                      paste0(round(y, 1), "% (n=", total, ")"),
+                      "No data")
   )
 
-p_deficit_pwhl <- ggplotly(p_deficit_pwhl, tooltip = "text") %>%
+p_deficit_pwhl <- plot_ly(
+  deficit_plot_pwhl, x = ~deficit, y = ~y, type = "bar",
+  marker = list(color = "#5b8db8"),
+  text = ~label, textposition = "outside", textangle = 0, cliponaxis = FALSE,
+  hovertemplate = "%{x} goal(s) behind<br>%{text}<extra></extra>"
+) %>%
   layout(
-    hoverlabel = list(align = "left")
-  )
+    xaxis = c(ax_x("Goals behind when the goalie was pulled"),
+              list(type = "category", categoryorder = "array",
+                   categoryarray = as.character(1:5))),
+    yaxis = ax_y("Win rate (%)",
+                 range = c(0, max(deficit_plot_pwhl$y, 1) * 1.25))
+  ) %>%
+  finish("Comeback Success by Goal Deficit",
+         "Win rate according to the score deficit at the time of the pull (PWHL)")
 
 
 # ---- 8. PWHL: pulls by time remaining -------------------------------
 
-p_timing_pwhl <- ggplot(
-  timing_long_pwhl,
-  aes(
-    x = bucket,
-    y = count,
-    fill = result,
-    text = paste0(
-      "Time remaining: ", bucket,
-      "<br>Result: ", result,
-      "<br>Pulls: ", count
-    )
-  )
-) +
-  geom_col(width = 0.82, color = "white") +
-  geom_text(
-    aes(label = if_else(count > 0, as.character(count), "")),
-    position = position_stack(vjust = 0.5),
-    color = "white",
-    size = 3.5
-  ) +
-  geom_text(
-    data = timing_summary_pwhl,
-    aes(
-      x = bucket,
-      y = total,
-      label = if_else(
-        total > 0,
-        paste0(round(win_rate, 1), "%"),
-        ""
-      )
-    ),
-    inherit.aes = FALSE,
-    vjust = -0.6,
-    size = 3.5
-  ) +
-  scale_fill_manual(
-    values = c(
-      "No success (Loss)" = "#BDBDBD",
-      "Success (Win)" = "#299D91"
-    )
-  ) +
-  scale_y_continuous(
-    breaks = pretty_breaks(),
-    expand = expansion(mult = c(0, 0.18))
-  ) +
-  labs(
-    title = "PWHL Goalie Pulls by Time Remaining",
-    subtitle = paste0(
-      "Successful vs. unsuccessful pulls; n = ",
-      sum(timing_summary_pwhl$total)
-    ),
-    x = "Minutes remaining when the goalie was pulled",
-    y = "Number of candidate pulls",
-    fill = "Game result"
-  ) +
-  theme_minimal(base_size = 12) +
-  theme(
-    plot.title = element_text(face = "bold"),
-    plot.subtitle = element_text(color = "grey40"),
-    panel.grid.minor = element_blank(),
-    panel.grid.major.x = element_blank()
-  )
+timing_plot_pwhl <- timing_summary_pwhl %>%
+  mutate(minute_label = as.character(bucket))
 
-p_timing_pwhl <- ggplotly(p_timing_pwhl, tooltip = "text") %>%
+# Win rate and win count sit above each bar, so thin win segments
+# never have text crammed inside them
+ann_timing_pwhl <- lapply(which(timing_plot_pwhl$total > 0), function(i) {
+  d <- timing_plot_pwhl[i, ]
+  list(x = d$minute_label, y = d$total,
+              text = sprintf("%.1f%%", d$win_rate),
+       showarrow = FALSE, yanchor = "bottom", yshift = 4,
+       font = list(size = 13))
+})
+
+p_timing_pwhl <- plot_ly(timing_plot_pwhl, x = ~minute_label) %>%
+  add_bars(y = ~wins, name = "Success (Win)",
+           marker = list(color = "#4e9c91",
+                         line = list(color = "white", width = 1.5)),
+           hovertemplate = "%{x} min left<br>Wins: %{y}<extra></extra>") %>%
+  add_bars(y = ~losses, name = "No success (Loss)",
+           marker = list(color = "#c0c0c0",
+                         line = list(color = "white", width = 1.5)),
+           text = ~ifelse(losses > 0, losses, ""),
+           textposition = "inside", insidetextanchor = "middle", textangle = 0,
+           textfont = list(color = "#1b1b1b", size = 14),
+           hovertemplate = "%{x} min left<br>Losses: %{y}<extra></extra>") %>%
   layout(
-    hoverlabel = list(align = "left")
-  )
+    barmode = "stack",
+    annotations = ann_timing_pwhl,
+    xaxis = c(ax_x("Minutes remaining when the goalie was pulled"),
+              list(type = "category", categoryorder = "array",
+                   categoryarray = timing_plot_pwhl$minute_label)),
+    yaxis = ax_y("Number of candidate pulls",
+                 range = c(0, max(timing_plot_pwhl$total, 1) * 1.15)),
+    legend = list(title = list(text = "Game result"),
+                  orientation = "h", y = -0.25)
+  ) %>%
+  finish("PWHL Goalie Pulls by Time Remaining",
+         paste0("Successful vs. unsuccessful pulls; n = ",
+                sum(timing_plot_pwhl$total)))
 ```
 
 ```{css}
@@ -940,6 +895,29 @@ body {
 .js .reveal.in { opacity: 1; transform: none; }
 ```
 
+
+
+::: {.text .reveal}
+The last 5 minutes of a hockey game are almost always terrifying to watch - your team could be up by 4 goals, and the trailing team could tie it in the last two and a half minutes, and go on to win it in the shootout (MTL vs. WPG, November 3, 2026). The last two goals in this game were scored while Winnipeg (the trailing team) had the empty net, which meant they pulled their goalie to gain a skater. Below is a video of an empty net goal scored by the Minnesota Wild against the LA Kings. 
+
+A trailing team pulling a goalie to gain an additional skater and increase offensive pressure is very common. However, this strategy leaves the net unprotected and creates an opportunity for the opposing team to score.
+
+
+We wanted to investigate how effective goalie pulls are and whether outcomes differ between the NHL and PWHL. Comparing the two leagues also allows us to explore similarities and differences in goalie-pulling strategies across professional men's and women's hockey.
+
+Our project examines the effectiveness of goalie pulls in the NHL and PWHL from 2024 to 2026.
+We investigate:
+- How often do teams win after pulling their goaltender?
+- Does the timing of a goalie pull or the size of the score deficit affect comeback success?
+- Do outcomes differ between home and away teams?
+- Which player positions and teams contribute most to scoring after a goalie pull?
+- Does removing the goaltender affect shot quality?
+:::
+
+::: {.text .reveal}
+{{< video https://www.youtube.com/watch?v=gexUdL3Qx-w >}}
+:::
+
 ::: {.text .reveal}
 We use data from the National Hockey League (NHL) and the Professional Women's Hockey League (PWHL), from 2024 to 2026 (3 full seasons).
 We obtain play-by-play information using the `fastRhockey` package to get game-event level data for 320 PWHL games (for 8 teams) and 4,192 NHL games (for 32 teams).
@@ -956,8 +934,6 @@ In our data, the net is empty if there is a goalie change event in the last 5 mi
 Then, we classify whether the team that pulled their goalie won or lost.
 :::
 
-{{< video figures/empty_net_goal.mp4 >}}
-
 ::: {.text .reveal}
 ## Effectiveness of goalie pulls
 :::
@@ -972,13 +948,12 @@ chart(p_timing_pwhl)
 
 ::: {.text .reveal}
 We examined whether the timing of a goalie pull was associated with the team's likelihood of winning.
-In the PWHL, of the 88 recorded goalie pulls, only four resulted in wins for the team that pulled its goaltender, an observed win rate of approximately 4.5%.
-Teams pulling their goalies with one to two minutes remaining had the highest observed win rate at 9.1%, followed by 7.7% for pulls with three to four minutes remaining.
-No wins were observed in the other time intervals.
+In the PWHL, of the 176 recorded goalie pulls, only six resulted in wins for the team that pulled its goaltender, an observed win rate of approximately 3.4%.
+Teams pulling their goalies with four to five minutes remaining had the highest observed win rate at 13.3%, followed by 4.3% for pulls with one to two minutes remaining.
 
-The NHL showed a similar overall outcome.
-Across 2,633 recorded attempts, teams that pulled their goaltenders won 117 games and lost 2,516, an observed win rate of approximately 4.4%.
-This is close to the PWHL figure, suggesting that successful outcomes after a goalie pull are uncommon in both leagues.
+The NHL showed a slightly different outcome. 
+Across 2,627 recorded attempts, teams that pulled their goaltenders won 117 games, an observed win rate of approximately 4.4%. Teams pulling their goalies with one to two minutes remaining had the highest observed win rate at 6.4%, followed by 4.8% for pulls with two to three minutes remaining. This aligns with what we expected, since this allows for skaters to set up around the opposing teams' goal, but does not give the opposing team enough time regain possesion and shoot at the trailing team's empty net.
+This is slightly less than the PWHL figure, but both suggest that successful outcomes after a goalie pull are uncommon in both leagues.
 :::
 
 ```{r pwhl-chart-deficit}
@@ -991,7 +966,7 @@ chart(p_deficit_nhl)
 
 ::: {.text .reveal}
 We also investigated whether the size of the goal deficit was associated with comeback success.
-In the PWHL, teams trailing by one goal had an observed win rate of 7.1%, compared with 2.8% for teams trailing by two goals.
+In the PWHL, teams trailing by one goal had an observed win rate of 6.8%, compared with 1.5% for teams trailing by two goals.
 No wins were observed among teams trailing by three or four goals.
 The small sample sizes at larger deficits limit the conclusions we can draw.
 
@@ -1024,7 +999,7 @@ tags$div(class = "stat-row",
          ha_stat("Away", "Away"))
 ```
 
-Although home teams had a somewhat higher observed win rate, further analysis would be needed to determine whether this difference is statistically meaningful or associated with other factors.
+Home teams had a somewhat higher observed win rate, which is in line with the fact that home teams benefit from a home crowd and favorable rules (Blaiz Grubic, 2025). 
 :::
 
 ::: {.text .reveal}
@@ -1040,7 +1015,7 @@ chart(p_pos_pwhl)
 ```
 
 ::: {.text .reveal}
-Both charts count goals scored by the trailing team after a goalie pull in the last five minutes, split by forwards and defense.
+Both the NHL and PWHL data show that skater-advantage goals are overwhelmingly scored by a teams' forwards - it is a foward's job to shoot the puck. However, the NHL data shows an interesting trend of defenders increasingly scoring on the man-advantage afforded by having an empty net. This is likely due to the rise of the "two-way defender", who is able to both effectively defend and shoot in the NHL. A similar trend with defenders is not seen in the PWHL, but the current and previous season of the PWHL have placed a larger emphasis on two-way defending as well, so this may appear in the data a few seasons from now. 
 :::
 
 ::: {.text .reveal}
@@ -1055,8 +1030,17 @@ chart(p_team_nhl)
 chart(p_team_pwhl)
 ```
 
-## The Impact of Goalie Pulls on Shot Quality
+::: {.text .reveal}
+The NHL chart is divided by division (Central, Atlantic, Pacific, and Metro). The teams in the Pacific division consistently score a large number of empty-net goals - this is probably because are disproportionately the trailing team, and therefore end up pulling their goalie more. The central division does not tend to score empty net goals, but that is due to the opposite reason that the pacific division does - the central division has (in recent years) had very strong teams, and do not end up as the trailing team as often. 
 
+The PWHL chart is team-wise (the PWHL did not introduce conferences until the 2026-27 season). The Boston fleet dominated with the player-advantage in the 2023-24 season, and the Vancouver Goldeneyes and the Montréal Victoire did the same in the 2025-26 season. This is interesting, since the Goldeneyes were one of the lowest-ranked teams last season, whereas the Victoire went on the win the Walter Cup, so it seems as though there is less of a pattern in the PWHL pulls by team than those in the NHL. 
+:::
+
+::: {.text .reveal}
+## The Impact of Goalie Pulls on Shot Quality: A PWHL Case Study
+:::
+
+::: {.text .reveal}
 Another interesting aspect to investigate was how shot quality affected team performance when the goalie was pulled (the net was empty).
 Intuitively, removing the goalie might seem to increase a team's chances of scoring.
 However, our findings suggest otherwise.
@@ -1066,8 +1050,9 @@ One possible explanation is that teams experience increased pressure as time run
 This urgency may cause players to prioritize taking more shots rather than creating better scoring opportunities.
 Consequently, even though removing the goalie creates an additional attacking player, it does not necessarily lead to higher-quality scoring opportunities.
 This could help explain why comeback rates among trailing teams remain relatively low despite the offensive advantage created by pulling the goalie.
+:::
 
-```{r}
+```{r chart_shot_quality_pwhl}
 # ---- PWHL: Shot quality distribution by goalie pull -----------------
 
 # 1. Clean and categorize shots
@@ -1119,84 +1104,59 @@ quality_distribution_pwhl <- shot_quality_goalie_pull_pwhl |>
   )
 
 # 3. Create Plotly chart
-chart_quality_pwhl <- ggplot(
-  quality_distribution_pwhl,
-  aes(
-    x = situation,
-    y = pct,
-    fill = is_quality,
-    text = hover_text
-  )
-) +
-  geom_col(width = 0.55) +
-  geom_text(
-    aes(label = paste0(round(pct, 1), "%\n(n=", n, ")")),
-    position = position_stack(vjust = 0.5),
-    size = 4.2,
-    fontface = "bold",
-    color = "white"
-  ) +
-  scale_y_continuous(
-    limits = c(0, 100),
-    breaks = seq(0, 100, 20),
-    labels = function(x) paste0(x, "%"),
-    expand = expansion(mult = c(0, 0))
-  ) +
-  scale_fill_manual(
-    values = c(
-      "Non-Quality Chance" = "#264653",
-      "Quality Chance" = "#E76F51"
-    )
-  ) +
-  labs(
-    title = "Shot Quality Distribution: Normal Play vs. Goalie Pulled",
-    subtitle = "Does pulling the goalie (6v5) produce a higher proportion of Quality scoring chances?",
-    x = NULL,
-    y = "Proportion of Total Shots",
-    fill = "Shot Type",
-    caption = "Source: PWHL Play-by-Play Data (2024–2026)"
-  ) +
-  theme_minimal(base_size = 13) +
-  theme(
-    plot.title = element_text(
-      face = "bold", size = 16, colour = "#264653"
-    ),
-    plot.subtitle = element_text(
-      colour = "gray40", margin = margin(b = 12)
-    ),
-    plot.caption = element_text(hjust = 0),
-    legend.position = "top",
-    panel.grid.major.x = element_blank(),
-    panel.grid.minor = element_blank()
-  )
+quality_cols <- c("Non-Quality Chance" = "#264653",
+                  "Quality Chance"     = "#E76F51")
 
-chart_quality_pwhl <- ggplotly(
-  chart_quality_pwhl,
-  tooltip = "text"
-) |>
+p_quality <- plot_ly()
+for (q in names(quality_cols)) {
+  d <- quality_distribution_pwhl %>% filter(is_quality == q)
+  p_quality <- add_bars(
+    p_quality, data = d, x = ~as.character(situation), y = ~pct, name = q,
+    marker = list(color = quality_cols[[q]]), width = 0.55,
+    text = ~label, textposition = "inside", insidetextanchor = "middle",
+    textangle = 0, textfont = list(color = "white", size = 14),
+    hovertext = ~hover_text, hoverinfo = "text"
+  )
+}
+
+p_quality <- p_quality %>%
   layout(
-    hoverlabel = list(align = "left"),
     barmode = "stack",
-    yaxis = list(range = c(0, 100), ticksuffix = "%")
-  )
+    xaxis = c(ax_x(""),
+              list(type = "category", categoryorder = "array",
+                   categoryarray = c("Standard Play", "Goalie Pulled"))),
+    yaxis = ax_y("Share of shots", range = c(0, 100), ticksuffix = "%"),
+    legend = list(title = list(text = "Shot type"),
+                  orientation = "h", y = -0.15)
+  ) %>%
+  finish("Shot Quality: Standard Play vs. Goalie Pulled",
+         "Share of PWHL shots classified as quality chances, 2024–2026")
 
-chart_quality_pwhl
+chart(p_quality)
 ```
 
 ::: {.text .reveal}
 ## Overall takeaway
 
 The results highlight the high-risk nature of pulling the goalie in both leagues.
-Despite differences in league size and the number of recorded attempts, the overall observed win rates were remarkably similar, at approximately 4.5% in the PWHL and 4.4% in the NHL.
+Despite differences in league size and the number of recorded attempts, the overall observed win rates were remarkably similar, at approximately 3.4% in the PWHL and 4.4% in the NHL.
 
-In both leagues, teams trailing by one goal were more likely to win than teams facing larger deficits.
-The NHL results also suggest a possible home-ice advantage in successful goalie-pull outcomes, although this requires further investigation.
+In both leagues, teams trailing by one goal were more likely to win than teams facing larger deficits. The results also suggest a possible home-ice advantage in successful goalie-pull outcomes, although this requires further investigation. In both leagues, forwards score the most goals on the player advantage, although defenders have been increasingly scoring goals on the man-advantage as well. In the NHL, teams in the Pacific ended up scoring the most on the man-advantage, and in the PWHL this effect was mixed.
 
-These findings provide a foundation for examining whether individual teams differ in their goalie-pulling strategies and whether certain teams achieve higher win rates than others.
+These findings provide a foundation for examining whether individual teams differ in their goalie-pulling strategies and whether certain teams achieve higher win rates than others. Overall, gaining an additional skater does not guarantee better scoring opportunities or a successful comeback.
+
+Our analysis has several limitations:
+- Sample size: The PWHL has fewer games and goalie-pull events, limiting comparisons.
+- Event classification: Goalie changes may not capture every goalie-pull situation perfectly. For example, in a December 10, 2026 game against the Boston Bruins, the Tampa Bay Lighting pulled their goalie with seven minutes left in the third period, which would not have counted as a goalie pull using our method. 
+- Team comparisons: Raw scoring totals do not account for differences in games played or goalie-pull frequency.
+- Shot quality: Shot-quality classifications may not capture every factor influencing scoring opportunities.
+- Additional variables: Team strength, opponent performance, penalties, and game context were not fully considered.
+
+Future work could examine scoring probability rather than only game outcomes, normalize team statistics by goalie-pull frequency, and investigate whether particular game situations or team strategies lead to more successful outcomes.
 :::
 
 ::: {.text .reveal}
-## Browse the Presentation.
+## Browse the Presentation
 :::
 
 ```{r pdf-viewer}
@@ -1210,6 +1170,10 @@ tags$iframe(
   style = "display:block; width:100%; max-width:960px; height:80vh; margin:0 auto 3rem; border:1px solid #ddd;"
 )
 ```
+
+::: {.text .reveal}
+## Watch the Video {{< video https://youtu.be/O5oJlX7gzUU>}}
+:::
 
 ```{css}
 .pdf-viewer { max-width: 960px; margin: 0 auto; padding: 0 1.25rem 3rem; }
