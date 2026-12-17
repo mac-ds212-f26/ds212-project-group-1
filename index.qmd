@@ -1,5 +1,5 @@
 ---
-title: "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?"
+title: "Report"
 output:
   html_document:
     theme: null
@@ -875,8 +875,8 @@ body {
 #header h1.title { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.1;
                    margin: 0; max-width: 1100px; letter-spacing: -0.02em; }
 
-/* standard text column */
-.text { max-width: 720px; margin: 0 auto; padding: 1.5rem 1.25rem; }
+/* text spans the full width, aligned with the charts */
+.text { max-width: none; margin: 0; padding: 1.5rem 2vw; }
 .text h2 { font-size: 1.9rem; line-height: 1.2; margin: 2rem 0 .5rem; }
 
 /* charts use the whole width */
@@ -893,9 +893,55 @@ body {
 .js .reveal { opacity: 0; transform: translateY(28px);
               transition: opacity .8s ease, transform .8s ease; }
 .js .reveal.in { opacity: 1; transform: none; }
+
+.video-box { position: relative; width: 100%; height: 40vh; }
+.video-box iframe {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; border: 0;
+}
 ```
 
+:::: {.columns}
 
+::: {.column width="50%"}
+::: {.text .reveal}
+## Browse the Presentation
+:::
+
+```{r pdf-viewer}
+#| echo: false
+stopifnot(file.copy("../Project/appx/Presentation.pdf",
+                    "Presentation.pdf", overwrite = TRUE))
+
+tags$iframe(
+  src = "Presentation.pdf",
+  `data-external` = "1",
+  title = "PDF viewer",
+  style = "display:block; width:100%; height:40vh; margin:0 auto 1rem; border:1px solid #ddd;"
+)
+```
+:::
+
+::: {.column width="50%"}
+::: {.text .reveal}
+## Watch the Video
+:::
+
+```{=html}
+<div class="video-box">
+  <iframe src="https://www.youtube.com/embed/O5oJlX7gzUU"
+          title="Video"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen></iframe>
+</div>
+```
+:::
+
+::::
+
+::: {.text .reveal}
+## Introduction
+:::
 
 ::: {.text .reveal}
 The last 5 minutes of a hockey game are almost always terrifying to watch - your team could be up by 4 goals, and the trailing team could tie it in the last two and a half minutes, and go on to win it in the shootout (MTL vs. WPG, November 3, 2026). The last two goals in this game were scored while Winnipeg (the trailing team) had the empty net, which meant they pulled their goalie to gain a skater. Below is a video of an empty net goal scored by the Minnesota Wild against the LA Kings. 
@@ -919,6 +965,10 @@ We investigate:
 :::
 
 ::: {.text .reveal}
+## Data
+:::
+
+::: {.text .reveal}
 We use data from the National Hockey League (NHL) and the Professional Women's Hockey League (PWHL), from 2024 to 2026 (3 full seasons).
 We obtain play-by-play information using the `fastRhockey` package to get game-event level data for 320 PWHL games (for 8 teams) and 4,192 NHL games (for 32 teams).
 
@@ -938,14 +988,6 @@ Then, we classify whether the team that pulled their goalie won or lost.
 ## Effectiveness of goalie pulls
 :::
 
-```{r chart-timing}
-chart(p_timing_nhl)
-```
-
-```{r pwhl-timing}
-chart(p_timing_pwhl)
-```
-
 ::: {.text .reveal}
 We examined whether the timing of a goalie pull was associated with the team's likelihood of winning.
 In the PWHL, of the 176 recorded goalie pulls, only six resulted in wins for the team that pulled its goaltender, an observed win rate of approximately 3.4%.
@@ -956,14 +998,13 @@ Across 2,627 recorded attempts, teams that pulled their goaltenders won 117 game
 This is slightly less than the PWHL figure, but both suggest that successful outcomes after a goalie pull are uncommon in both leagues.
 :::
 
-```{r pwhl-chart-deficit}
-chart(p_deficit_pwhl)
+```{r chart-timing}
+chart(p_timing_nhl)
 ```
 
-```{r chart-deficit}
-chart(p_deficit_nhl)
+```{r pwhl-timing}
+chart(p_timing_pwhl)
 ```
-
 ::: {.text .reveal}
 We also investigated whether the size of the goal deficit was associated with comeback success.
 In the PWHL, teams trailing by one goal had an observed win rate of 6.8%, compared with 1.5% for teams trailing by two goals.
@@ -975,6 +1016,14 @@ Teams trailing by one goal won approximately 7.3% of the time, compared with 1.4
 No wins were recorded among teams trailing by four or five goals.
 The likelihood of completing a comeback decreases substantially as the deficit grows.
 :::
+
+```{r pwhl-chart-deficit}
+chart(p_deficit_pwhl)
+```
+
+```{r chart-deficit}
+chart(p_deficit_nhl)
+```
 
 ::: {.text .reveal}
 ## Home and away differences
@@ -1006,6 +1055,10 @@ Home teams had a somewhat higher observed win rate, which is in line with the fa
 ## Position differences
 :::
 
+::: {.text .reveal}
+Both the NHL and PWHL data show that skater-advantage goals are overwhelmingly scored by a teams' forwards - it is a foward's job to shoot the puck. However, the NHL data shows an interesting trend of defenders increasingly scoring on the man-advantage afforded by having an empty net. This is likely due to the rise of the "two-way defender", who is able to both effectively defend and shoot in the NHL. A similar trend with defenders is not seen in the PWHL, but the current and previous season of the PWHL have placed a larger emphasis on two-way defending as well, so this may appear in the data a few seasons from now. 
+:::
+
 ```{r chart-pos-nhl}
 chart(p_pos_nhl)
 ```
@@ -1014,12 +1067,15 @@ chart(p_pos_nhl)
 chart(p_pos_pwhl)
 ```
 
-::: {.text .reveal}
-Both the NHL and PWHL data show that skater-advantage goals are overwhelmingly scored by a teams' forwards - it is a foward's job to shoot the puck. However, the NHL data shows an interesting trend of defenders increasingly scoring on the man-advantage afforded by having an empty net. This is likely due to the rise of the "two-way defender", who is able to both effectively defend and shoot in the NHL. A similar trend with defenders is not seen in the PWHL, but the current and previous season of the PWHL have placed a larger emphasis on two-way defending as well, so this may appear in the data a few seasons from now. 
-:::
 
 ::: {.text .reveal}
 ## Team differences
+:::
+
+::: {.text .reveal}
+The NHL chart is divided by division (Central, Atlantic, Pacific, and Metro). The teams in the Pacific division consistently score a large number of empty-net goals - this is probably because are disproportionately the trailing team, and therefore end up pulling their goalie more. The central division does not tend to score empty net goals, but that is due to the opposite reason that the pacific division does - the central division has (in recent years) had very strong teams, and do not end up as the trailing team as often. 
+
+The PWHL chart is team-wise (the PWHL did not introduce conferences until the 2026-27 season). The Boston fleet dominated with the player-advantage in the 2023-24 season, and the Vancouver Goldeneyes and the Montréal Victoire did the same in the 2025-26 season. This is interesting, since the Goldeneyes were one of the lowest-ranked teams last season, whereas the Victoire went on the win the Walter Cup, so it seems as though there is less of a pattern in the PWHL pulls by team than those in the NHL. 
 :::
 
 ```{r chart-team-nhl}
@@ -1029,12 +1085,6 @@ chart(p_team_nhl)
 ```{r chart-team-pwhl}
 chart(p_team_pwhl)
 ```
-
-::: {.text .reveal}
-The NHL chart is divided by division (Central, Atlantic, Pacific, and Metro). The teams in the Pacific division consistently score a large number of empty-net goals - this is probably because are disproportionately the trailing team, and therefore end up pulling their goalie more. The central division does not tend to score empty net goals, but that is due to the opposite reason that the pacific division does - the central division has (in recent years) had very strong teams, and do not end up as the trailing team as often. 
-
-The PWHL chart is team-wise (the PWHL did not introduce conferences until the 2026-27 season). The Boston fleet dominated with the player-advantage in the 2023-24 season, and the Vancouver Goldeneyes and the Montréal Victoire did the same in the 2025-26 season. This is interesting, since the Goldeneyes were one of the lowest-ranked teams last season, whereas the Victoire went on the win the Walter Cup, so it seems as though there is less of a pattern in the PWHL pulls by team than those in the NHL. 
-:::
 
 ::: {.text .reveal}
 ## The Impact of Goalie Pulls on Shot Quality: A PWHL Case Study
@@ -1155,25 +1205,6 @@ Our analysis has several limitations:
 Future work could examine scoring probability rather than only game outcomes, normalize team statistics by goalie-pull frequency, and investigate whether particular game situations or team strategies lead to more successful outcomes.
 :::
 
-::: {.text .reveal}
-## Browse the Presentation
-:::
-
-```{r pdf-viewer}
-stopifnot(file.copy("../Project/appx/Presentation.pdf",
-                    "Presentation.pdf", overwrite = TRUE))
-
-tags$iframe(
-  src = "Presentation.pdf",
-  `data-external` = "1",
-  title = "PDF viewer",
-  style = "display:block; width:100%; max-width:960px; height:80vh; margin:0 auto 3rem; border:1px solid #ddd;"
-)
-```
-
-::: {.text .reveal}
-## Watch the Video {{< video https://youtu.be/O5oJlX7gzUU>}}
-:::
 
 ```{css}
 .pdf-viewer { max-width: 960px; margin: 0 auto; padding: 0 1.25rem 3rem; }

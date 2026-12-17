@@ -1,5 +1,5 @@
 ---
-title: "Case Study: Women's Pockets"
+title: "Case Study"
 ---
 
 This is the report we looked at: <https://pudding.cool/2018/08/pockets/>
