@@ -1,5 +1,105 @@
 [
   {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "",
+    "text": "Introduction",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#browse-the-presentation",
+    "href": "index.html#browse-the-presentation",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "Browse the Presentation",
+    "text": "Browse the Presentation",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#watch-the-video",
+    "href": "index.html#watch-the-video",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "Watch the Video",
+    "text": "Watch the Video",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#data",
+    "href": "index.html#data",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "Data",
+    "text": "Data",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#effectiveness-of-goalie-pulls",
+    "href": "index.html#effectiveness-of-goalie-pulls",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "Effectiveness of goalie pulls",
+    "text": "Effectiveness of goalie pulls",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#home-and-away-differences",
+    "href": "index.html#home-and-away-differences",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "Home and away differences",
+    "text": "Home and away differences\nWe also examined whether playing at home or away was associated with differences in the outcomes of goalie pulls.\n\n\n\n\n5.1%\nHome teams: 64 wins in 1,243 pulls\n\n\n3.8%\nAway teams: 53 wins in 1,390 pulls\n\n\n\n\nHome teams had a somewhat higher observed win rate, which is in line with the fact that home teams benefit from a home crowd and favorable rules (Blaiz Grubic, 2025).",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#position-differences",
+    "href": "index.html#position-differences",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "Position differences",
+    "text": "Position differences",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#team-differences",
+    "href": "index.html#team-differences",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "Team differences",
+    "text": "Team differences",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#the-impact-of-goalie-pulls-on-shot-quality-a-pwhl-case-study",
+    "href": "index.html#the-impact-of-goalie-pulls-on-shot-quality-a-pwhl-case-study",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "The Impact of Goalie Pulls on Shot Quality: A PWHL Case Study",
+    "text": "The Impact of Goalie Pulls on Shot Quality: A PWHL Case Study",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
+    "objectID": "index.html#overall-takeaway",
+    "href": "index.html#overall-takeaway",
+    "title": "Empty-net Goals in the PWHL and NHL: Who Benefits from Pulling a Goalie?",
+    "section": "Overall takeaway",
+    "text": "Overall takeaway\nThe results highlight the high-risk nature of pulling the goalie in both leagues. Despite differences in league size and the number of recorded attempts, the overall observed win rates were remarkably similar, at approximately 3.4% in the PWHL and 4.4% in the NHL.\nIn both leagues, teams trailing by one goal were more likely to win than teams facing larger deficits. The results also suggest a possible home-ice advantage in successful goalie-pull outcomes, although this requires further investigation. In both leagues, forwards score the most goals on the player advantage, although defenders have been increasingly scoring goals on the man-advantage as well. In the NHL, teams in the Pacific ended up scoring the most on the man-advantage, and in the PWHL this effect was mixed.\nThese findings provide a foundation for examining whether individual teams differ in their goalie-pulling strategies and whether certain teams achieve higher win rates than others. Overall, gaining an additional skater does not guarantee better scoring opportunities or a successful comeback.\nOur analysis has several limitations: - Sample size: The PWHL has fewer games and goalie-pull events, limiting comparisons. - Event classification: Goalie changes may not capture every goalie-pull situation perfectly. For example, in a December 10, 2026 game against the Boston Bruins, the Tampa Bay Lighting pulled their goalie with seven minutes left in the third period, which would not have counted as a goalie pull using our method. - Team comparisons: Raw scoring totals do not account for differences in games played or goalie-pull frequency. - Shot quality: Shot-quality classifications may not capture every factor influencing scoring opportunities. - Additional variables: Team strength, opponent performance, penalties, and game context were not fully considered.\nFuture work could examine scoring probability rather than only game outcomes, normalize team statistics by goalie-pull frequency, and investigate whether particular game situations or team strategies lead to more successful outcomes.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Report</span>"
+    ]
+  },
+  {
     "objectID": "eda/eda-member1.html",
     "href": "eda/eda-member1.html",
     "title": "Tanisha D.",
